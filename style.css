@@ -1,0 +1,80 @@
+/* Apresentação da arena e dos controles. */
+
+body {
+    background: #10191d;
+    color: #eff5ef;
+    font-family: "Segoe UI", sans-serif;
+}
+
+header {
+    width: min(900px, calc(100% - 32px));
+    margin: 30px auto 18px;
+}
+
+header h1 {
+    font-size: clamp(1.5rem, 4vw, 2.2rem);
+    letter-spacing: 0.04em;
+}
+
+header h1 span {
+    margin-left: 10px;
+    color: #9db5aa;
+    font-size: 0.55em;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.game-shell {
+    width: min(840px, calc(100% - 32px));
+    margin: 0 auto 32px;
+    padding: 16px;
+    overflow: hidden;
+    border: 1px solid #33464a;
+    border-radius: 16px;
+    background: #19262a;
+    box-shadow: 0 18px 55px #0005;
+}
+
+#game canvas {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+    border: 1px solid #61736e;
+    border-radius: 10px;
+    cursor: crosshair;
+}
+
+.game-help {
+    display: grid;
+    gap: 5px;
+    padding: 14px 5px 2px;
+    color: #b8c8c1;
+    font-size: 0.9rem;
+}
+
+.game-help strong {
+    color: #f0c77c;
+    font-weight: 600;
+}
+
+.game-help span {
+    padding: 0 5px;
+    color: #718780;
+}
+
+footer {
+    padding: 0 16px 24px;
+    color: #7e918c;
+    text-align: center;
+}
+
+@media (max-width: 560px) {
+    .game-shell {
+        padding: 9px;
+    }
+
+    .game-help {
+        font-size: 0.78rem;
+    }
+}
+
