@@ -5,6 +5,7 @@
 const width = 800;
 const height = 450;
 const arena = { left: 18, right: width - 18, top: 96, bottom: height - 18 };
+const campaignLength = 50;
 
 const player = {
 	x: width / 2,
@@ -35,10 +36,16 @@ const dummies = [
 ];
 let teleportAiming = false;
 let shopOpen = false;
-let lastEnemySpawn = 0;
+let lastEnemySpawn = -4200;
 let cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0 };
 let message = '';
 let messageUntil = 0;
+let campaignPhase = 1;
+let phaseKills = 0;
+let phaseTransitionAt = 0;
+let campaignComplete = false;
+let phaseUIState = '';
+const virtualKeys = new Set();
 
 const directionVectors = {
 	up: { x: 0, y: -1 },
@@ -67,12 +74,13 @@ function draw() {
 	drawArena();
 	updateDummies(now);
 	drawDummies(now);
-	if (!shopOpen) {
+	if (!shopOpen && !campaignComplete && !phaseTransitionAt) {
 		updatePlayer(now);
 		updateEnemies(now);
 		updateProjectiles(now);
 		spawnEnemies(now);
 	}
+	updateCampaign(now);
 	drawEnemies(now);
 	drawClones(now);
 	drawEffects(now);
@@ -83,6 +91,8 @@ function draw() {
 	if (teleportAiming) drawTeleportTarget();
 	if (message && now < messageUntil) drawMessage();
 	if (shopOpen) drawShop();
+	if (campaignComplete) drawCampaignOverlay();
+	updateCampaignUI();
 }
 
 
@@ -113,10 +123,10 @@ function updatePlayer(now) {
 	let moveX = 0;
 	let moveY = 0;
 
-	if (keyIsDown(LEFT_ARROW) || keyIsDown(65)) moveX -= 1;
-	if (keyIsDown(RIGHT_ARROW) || keyIsDown(68)) moveX += 1;
-	if (keyIsDown(UP_ARROW) || keyIsDown(87)) moveY -= 1;
-	if (keyIsDown(DOWN_ARROW) || keyIsDown(83)) moveY += 1;
+	if (isControlDown(LEFT_ARROW, 65)) moveX -= 1;
+	if (isControlDown(RIGHT_ARROW, 68)) moveX += 1;
+	if (isControlDown(UP_ARROW, 87)) moveY -= 1;
+	if (isControlDown(DOWN_ARROW, 83)) moveY += 1;
 
 	if (moveX !== 0 && moveY !== 0) {
 		moveX *= Math.SQRT1_2;
@@ -239,10 +249,16 @@ function damageDummy(dummy, now) {
 // INIMIGOS E PROGRESSÃO
 // ============================================
 
+function enemiesRequiredForPhase(phase) {
+	return 3 + Math.floor((phase - 1) / 10);
+}
+
 function spawnEnemies(now) {
-	const maxEnemies = Math.min(5, player.level + 1);
-	const interval = Math.max(3800, 8000 - player.level * 450);
-	if (enemies.length >= maxEnemies || now - lastEnemySpawn < interval) return;
+	const maxEnemies = Math.min(8, 2 + Math.floor(campaignPhase / 7));
+	const interval = Math.max(1050, 4200 - campaignPhase * 55);
+	const remaining = enemiesRequiredForPhase(campaignPhase) - phaseKills;
+	if (remaining <= 0 || enemies.length >= Math.min(maxEnemies, remaining) ||
+		now - lastEnemySpawn < interval) return;
 
 	let x;
 	let y;
@@ -255,9 +271,12 @@ function spawnEnemies(now) {
 		if (Math.hypot(x - player.x, y - player.y) > 125) break;
 	}
 
+	const isBoss = campaignPhase % 10 === 0 && phaseKills === 0 && enemies.length === 0;
+	const baseHp = 3 + Math.floor((campaignPhase - 1) / 12);
+	const hp = baseHp + (isBoss ? 5 + Math.floor(campaignPhase / 10) : 0);
 	enemies.push({
-		x, y, hp: 3, maxHp: 3,
-		speed: 0.65 + Math.random() * 0.2,
+		x, y, hp, maxHp: hp, isBoss,
+		speed: Math.min(1.4, 0.65 + campaignPhase * 0.012 + Math.random() * 0.2),
 		attackAt: 0,
 		hitUntil: 0,
 		phase: Math.random() * TWO_PI
@@ -300,20 +319,29 @@ function drawEnemies(now) {
 		noStroke();
 		fill(0, 0, 0, 70);
 		ellipse(2, 14, 33, 13);
-		fill(flashing ? '#fff1c1' : '#28364b');
-		ellipse(0, 0, 30, 30);
+		fill(flashing ? '#fff1c1' : enemy.isBoss ? '#56364b' : '#28364b');
+		ellipse(0, 0, enemy.isBoss ? 42 : 30, enemy.isBoss ? 42 : 30);
 		fill('#121b29');
-		ellipse(0, 0, 21, 21);
-		fill(flashing ? '#ffffff' : '#ff6b73');
-		circle(0, 0, 10 + pulse);
+		ellipse(0, 0, enemy.isBoss ? 30 : 21, enemy.isBoss ? 30 : 21);
+		fill(flashing ? '#ffffff' : enemy.isBoss ? '#ff9d67' : '#ff6b73');
+		circle(0, 0, (enemy.isBoss ? 16 : 10) + pulse);
 		fill('#ffc1a8');
-		circle(0, 0, 4);
+		circle(0, 0, enemy.isBoss ? 6 : 4);
 
 		fill('#111c20');
 		rectMode(CENTER);
-		rect(0, 24, 34, 4, 2);
-		fill('#f27779');
-		rect(-17, 24, 34 * enemy.hp / enemy.maxHp, 4, 2);
+		const barWidth = enemy.isBoss ? 44 : 34;
+		const barY = enemy.isBoss ? 31 : 24;
+		rect(0, barY, barWidth, 4, 2);
+		fill(enemy.isBoss ? '#f39b67' : '#f27779');
+		rect(-barWidth / 2, barY, barWidth * enemy.hp / enemy.maxHp, 4, 2);
+		if (enemy.isBoss) {
+			fill('#ffc18e');
+			textAlign(CENTER, CENTER);
+			textStyle(BOLD);
+			textSize(8);
+			text('GUARDIÃO', 0, -29);
+		}
 		rectMode(CORNER);
 		pop();
 	}
@@ -326,10 +354,126 @@ function damageEnemy(enemy, now) {
 
 	if (enemy.hp <= 0) {
 		enemies.splice(enemies.indexOf(enemy), 1);
-		player.coins += 6;
+		player.coins += enemy.isBoss ? 18 : 6;
 		gainXp(10);
-		showMessage('Drone destruído! +10 XP · +6 moedas');
+		phaseKills += 1;
+		const required = enemiesRequiredForPhase(campaignPhase);
+		if (phaseKills >= required && enemies.length === 0) {
+			phaseTransitionAt = now + 1900;
+			showMessage(enemy.isBoss
+				? `Guardião derrotado! +12 moedas bônus · ${campaignPhase === campaignLength ? 'A lenda é sua!' : 'Próxima fase em breve.'}`
+				: campaignPhase === campaignLength
+					? 'FASE 50 CONCLUÍDA! A lenda é sua.'
+					: `Fase ${campaignPhase} concluída! Próxima fase em breve.`);
+		} else {
+			showMessage(enemy.isBoss
+				? 'Guardião derrotado! +10 XP · +18 moedas (bônus incluído)'
+				: 'Drone destruído! +10 XP · +6 moedas');
+		}
 	}
+}
+
+function updateCampaign(now) {
+	if (!phaseTransitionAt || now < phaseTransitionAt) return;
+
+	phaseTransitionAt = 0;
+	if (campaignPhase >= campaignLength) {
+		campaignComplete = true;
+		return;
+	}
+
+	campaignPhase += 1;
+	phaseKills = 0;
+	enemies.length = 0;
+	projectiles.length = 0;
+	lastEnemySpawn = now - Math.max(1050, 4200 - campaignPhase * 55);
+	if (campaignPhase % 10 === 0) {
+		showMessage(`Fase ${campaignPhase}: GUARDIÃO DETECTADO!`);
+	} else {
+		showMessage(`Fase ${campaignPhase}. Drones detectados!`);
+	}
+}
+
+function updateCampaignUI() {
+	const phaseLabel = document.getElementById('phase-label');
+	const phaseKillsLabel = document.getElementById('phase-kills');
+	const progressBar = document.getElementById('phase-progress');
+	const progressTrack = document.querySelector('.campaign-track');
+	if (!phaseLabel || !phaseKillsLabel || !progressBar || !progressTrack) return;
+
+	const required = enemiesRequiredForPhase(campaignPhase);
+	const phaseText = campaignComplete ? 'LENDÁRIO' : `FASE ${String(campaignPhase).padStart(2, '0')}`;
+	const progress = Math.min(phaseKills, required);
+	const state = `${phaseText}:${progress}/${required}`;
+	if (state === phaseUIState) return;
+
+	phaseUIState = state;
+	phaseLabel.innerHTML = campaignComplete
+		? 'CAMPANHA <span>CONCLUÍDA</span>'
+		: `${phaseText} <span>/ ${campaignLength}</span>`;
+	phaseKillsLabel.textContent = campaignComplete
+		? '50 / 50 FASES'
+		: `${progress} / ${required} DRONES`;
+	progressBar.style.width = `${progress / required * 100}%`;
+	progressTrack.setAttribute('aria-valuemax', required);
+	progressTrack.setAttribute('aria-valuenow', progress);
+}
+
+function drawCampaignOverlay() {
+	push();
+	noStroke();
+	fill(5, 10, 15, 225);
+	rect(0, 0, width, height);
+	textAlign(CENTER, CENTER);
+	fill('#55e0c3');
+	textStyle(BOLD);
+	textSize(15);
+	text('CAMPANHA CONCLUÍDA', width / 2, height / 2 - 43);
+	fill('#f0eee7');
+	textSize(35);
+	text('VOCÊ É UMA LENDA', width / 2, height / 2);
+	fill('#b5c3c0');
+	textStyle(NORMAL);
+	textSize(13);
+	text('50 FASES DOMINADAS  ·  R PARA JOGAR DE NOVO', width / 2, height / 2 + 42);
+	pop();
+}
+
+function restartCampaign() {
+	campaignPhase = 1;
+	phaseKills = 0;
+	phaseTransitionAt = 0;
+	campaignComplete = false;
+	phaseUIState = '';
+	player.x = width / 2;
+	player.y = height / 2 + 20;
+	player.hp = 100;
+	player.maxHp = 100;
+	player.invulnerableUntil = 0;
+	player.level = 1;
+	player.xp = 0;
+	player.skillPoints = 0;
+	player.coins = 0;
+	player.damage = 1;
+	player.speed = 3.2;
+	player.unlocked = { smoke: false, clone: false, flyingKick: false };
+	player.gear = { blade: 0, armor: 0, boots: 0 };
+	cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0 };
+	shopOpen = false;
+	teleportAiming = false;
+	enemies.length = 0;
+	projectiles.length = 0;
+	effects.length = 0;
+	clones.length = 0;
+	lastEnemySpawn = -4200;
+	for (const dummy of dummies) {
+		dummy.hp = dummy.maxHp;
+		dummy.respawnAt = 0;
+	}
+}
+
+function isControlDown(keyCode, letterCode) {
+	return keyIsDown(keyCode) || virtualKeys.has(letterCode);
 }
 
 function xpForNextLevel() {
@@ -864,6 +1008,11 @@ function drawMessage() {
 
 function keyPressed() {
 	const pressed = key.toLowerCase();
+	if (campaignComplete) {
+		if (pressed === 'r') restartCampaign();
+		return false;
+	}
+	if (phaseTransitionAt) return false;
 
 	if (pressed === 'b') {
 		shopOpen = !shopOpen;
@@ -885,6 +1034,7 @@ function keyPressed() {
 
 function mousePressed() {
 	if (mouseButton !== LEFT) return false;
+	if (campaignComplete || phaseTransitionAt) return false;
 
 	if (shopOpen) {
 		handleShopClick(mouseX, mouseY);
@@ -899,3 +1049,27 @@ function mousePressed() {
 
 	return false;
 }
+
+window.ninjaArcadeHold = (direction, isDown) => {
+	const keyCode = direction.toLowerCase().charCodeAt(0);
+	if (isDown) virtualKeys.add(keyCode);
+	else virtualKeys.delete(keyCode);
+};
+
+window.ninjaArcadeTap = (action) => {
+	if (campaignComplete) {
+		if (action === 'r') restartCampaign();
+		return;
+	}
+	if (phaseTransitionAt) return;
+	if (action === 'b') {
+		shopOpen = !shopOpen;
+		teleportAiming = false;
+	} else if (shopOpen) {
+		return;
+	} else if (action === 'e') beginTeleport();
+	else if (action === 'q') cloneSubstitution();
+	else if (action === 'j') attack('punch', 350, 240, 26);
+	else if (action === 'k') attack('kick', 550, 320, 32);
+	else if (action === 'l') attack('flyingKick', 900, 420, 42);
+};
