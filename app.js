@@ -6,12 +6,19 @@ const width = 800;
 const height = 450;
 const arena = { left: 18, right: width - 18, top: 96, bottom: height - 18 };
 const campaignLength = 50;
+const mapThemes = [
+	{ floor: '#263b3b', grid: '#314b49', border: '#78908a', stone: '#425752', accent: '#55e0c3' },
+	{ floor: '#353b49', grid: '#454c5b', border: '#8a91a1', stone: '#555b69', accent: '#9db7ff' },
+	{ floor: '#3b302f', grid: '#51413d', border: '#a18470', stone: '#5d4942', accent: '#ffb36b' },
+	{ floor: '#253541', grid: '#354c59', border: '#6f9ca0', stone: '#3d5661', accent: '#72ded1' }
+];
 
 const player = {
 	x: width / 2,
 	y: height / 2 + 20,
 	speed: 3.2,
 	direction: 'up',
+	facingAngle: -Math.PI / 2,
 	lastMove: 0,
 	invulnerableUntil: 0,
 	hp: 100,
@@ -20,24 +27,35 @@ const player = {
 	xp: 0,
 	skillPoints: 0,
 	coins: 0,
+	score: 0,
 	damage: 1,
-	unlocked: { smoke: false, clone: false, flyingKick: false },
-	gear: { blade: 0, armor: 0, boots: 0 }
+	shurikenSpeed: 8,
+	shurikenCooldown: 350,
+	doubleShuriken: false,
+	upgrades: { shurikenSpeed: 0, rapidFire: 0, doubleShuriken: 0 },
+	unlocked: { smoke: false, clone: false, flyingKick: false, flameArc: false, secretPulse: false, chakraBurst: false },
+	gear: { blade: 0, armor: 0, boots: 0, focus: 0, heart: 0, kunai: 0, gauntlets: 0 },
+	relics: { phantomEdge: false, heartSigil: false, magnet: false },
+	passives: { ironSkin: 0, lifeSteal: 0, melee: 0, scavenger: 0, regeneration: 0, critical: 0, orbitingStars: 0, shadowClone: 0 },
+	shurikenDamage: 1,
+	pickupRadius: 28
 };
 
 const projectiles = [];
 const effects = [];
 const clones = [];
+const shadowCompanions = [];
 const enemies = [];
-const dummies = [
-	{ x: 175, y: 145, hp: 3, maxHp: 3, hitUntil: 0, respawnAt: 0 },
-	{ x: 625, y: 150, hp: 3, maxHp: 3, hitUntil: 0, respawnAt: 0 },
-	{ x: 400, y: 350, hp: 3, maxHp: 3, hitUntil: 0, respawnAt: 0 }
-];
+const dummies = [];
+const pickups = [];
+const mapObstacles = [];
+let currentTheme = mapThemes[0];
 let teleportAiming = false;
+let teleportTarget = { x: width / 2, y: height / 2 };
 let shopOpen = false;
 let lastEnemySpawn = -4200;
-let cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0 };
+let cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0, flameArc: 0, secretPulse: 0, chakraBurst: 0 };
+let nextRegenerationAt = 0;
 let message = '';
 let messageUntil = 0;
 let campaignPhase = 1;
@@ -46,6 +64,14 @@ let phaseTransitionAt = 0;
 let campaignComplete = false;
 let phaseUIState = '';
 const virtualKeys = new Set();
+let gameCanvas;
+let compactHud = false;
+let shopCategory = 'powers';
+let rankingOpen = false;
+let leaderboardEntries = [];
+let rankingError = '';
+let lastRunScore = 0;
+let runRecorded = false;
 
 const directionVectors = {
 	up: { x: 0, y: -1 },
@@ -64,25 +90,76 @@ function setup() {
 	canvas.parent('game');
 	canvas.elt.setAttribute('aria-label', 'Arena de ninja vista de cima. Use WASD ou as setas para jogar.');
 	canvas.elt.setAttribute('role', 'img');
+	canvas.elt.setAttribute('tabindex', '0');
+	canvas.elt.setAttribute('aria-describedby', 'keyboard-hint');
+	gameCanvas = canvas.elt;
+	leaderboardEntries = readLeaderboard();
+	updateCanvasLayout();
+	generatePhaseContent();
+	window.addEventListener('resize', updateCanvasLayout);
+	const gameFrame = document.querySelector('.game-frame');
+	gameFrame.addEventListener('pointerdown', event => {
+		if (event.target instanceof Element &&
+			(event.target.closest('.touch-controls') || event.target.closest('[data-fullscreen]'))) return;
+		gameCanvas.focus({ preventScroll: true });
+	});
+	document.addEventListener('pointerdown', event => {
+		if (!gameFrame.contains(event.target)) {
+			if (document.activeElement === gameCanvas) gameCanvas.blur();
+		}
+	});
+	window.addEventListener('keydown', event => {
+		if (isGameActive() && (event.key.startsWith('Arrow') ||
+			[' ', 'w', 'a', 's', 'd'].includes(event.key.toLowerCase()))) {
+			event.preventDefault();
+		}
+	}, { capture: true });
+	const fullscreenButton = document.querySelector('[data-fullscreen]');
+	fullscreenButton.addEventListener('click', toggleFullscreen);
+	document.querySelector('[data-ranking]').addEventListener('click', toggleRanking);
+	document.addEventListener('fullscreenchange', () => {
+		const active = document.fullscreenElement === gameFrame;
+		fullscreenButton.textContent = active ? 'SAIR DA TELA CHEIA' : 'TELA CHEIA ↗';
+		fullscreenButton.setAttribute('aria-label', active ? 'Sair da tela cheia' : 'Abrir jogo em tela cheia');
+	});
+}
+
+function drawHealthMeter(x, y, meterWidth, meterHeight, hp, maxHp) {
+	drawMeter(x, y, meterWidth, meterHeight, hp / maxHp, '#f27779');
+	if (maxHp <= 100) return;
+	stroke('#10181d');
+	strokeWeight(2);
+	for (let segment = 100; segment < maxHp; segment += 100) {
+		const markerX = x + meterWidth * segment / maxHp;
+		line(markerX, y - 1, markerX, y + meterHeight + 1);
+	}
+}
+
+function updateCanvasLayout() {
+	compactHud = window.matchMedia('(max-width: 600px)').matches;
+	arena.top = compactHud ? 126 : 96;
 }
 
 function draw() {
 	const now = millis();
 
-	// O chão usa uma única cor; os detalhes do jogo ficam por cima dela.
-	background('#263b3b');
+	background(currentTheme.floor);
 	drawArena();
 	updateDummies(now);
 	drawDummies(now);
-	if (!shopOpen && !campaignComplete && !phaseTransitionAt) {
+	if (!shopOpen && !rankingOpen && !campaignComplete && !phaseTransitionAt) {
 		updatePlayer(now);
 		updateEnemies(now);
+		updateAutonomousAbilities(now);
 		updateProjectiles(now);
+		updatePickups(now);
 		spawnEnemies(now);
 	}
 	updateCampaign(now);
 	drawEnemies(now);
+	drawPickups(now);
 	drawClones(now);
+	drawAutonomousAbilities(now);
 	drawEffects(now);
 	drawProjectiles();
 	drawPlayer(now);
@@ -91,7 +168,8 @@ function draw() {
 	if (teleportAiming) drawTeleportTarget();
 	if (message && now < messageUntil) drawMessage();
 	if (shopOpen) drawShop();
-	if (campaignComplete) drawCampaignOverlay();
+	if (rankingOpen) drawRanking();
+	if (campaignComplete && !rankingOpen) drawCampaignOverlay();
 	updateCampaignUI();
 }
 
@@ -102,12 +180,39 @@ function draw() {
 
 function drawArena() {
 	noFill();
-	stroke('#506765');
+	stroke(currentTheme.border);
 	strokeWeight(2);
 	rect(9, 9, width - 18, height - 18, 12);
 
-	// Marcas discretas nos cantos dão acabamento sem mudar a cor do chão.
-	stroke('#78908a');
+	stroke(currentTheme.grid);
+	strokeWeight(1);
+	for (let x = 35; x < width - 20; x += 42) line(x, 12, x, height - 12);
+	for (let y = arena.top; y < height - 15; y += 42) line(12, y, width - 12, y);
+
+	for (const obstacle of mapObstacles) {
+		push();
+		translate(obstacle.x, obstacle.y);
+		noStroke();
+		fill(0, 0, 0, 50);
+		ellipse(3, obstacle.h / 2, obstacle.w + 8, 12);
+		fill(currentTheme.stone);
+		if (obstacle.type === 'pillar') {
+			ellipse(0, 0, obstacle.w, obstacle.h);
+			fill(currentTheme.border);
+			ellipse(-3, -3, obstacle.w * 0.55, obstacle.h * 0.55);
+		} else {
+			rectMode(CENTER);
+			rect(0, 0, obstacle.w, obstacle.h, obstacle.type === 'crate' ? 5 : 12);
+			stroke(currentTheme.border);
+			strokeWeight(2);
+			line(-obstacle.w / 2 + 5, -obstacle.h / 2 + 5, obstacle.w / 2 - 5, obstacle.h / 2 - 5);
+			line(obstacle.w / 2 - 5, -obstacle.h / 2 + 5, -obstacle.w / 2 + 5, obstacle.h / 2 - 5);
+			rectMode(CORNER);
+		}
+		pop();
+	}
+
+	stroke(currentTheme.border);
 	strokeWeight(3);
 	for (const x of [25, width - 25]) {
 		for (const y of [25, height - 25]) {
@@ -117,8 +222,90 @@ function drawArena() {
 	}
 }
 
+function generatePhaseContent() {
+	currentTheme = mapThemes[(campaignPhase - 1) % mapThemes.length];
+	mapObstacles.length = 0;
+	dummies.length = 0;
+	pickups.length = 0;
+
+	const obstacleCount = Math.min(7, 3 + Math.floor((campaignPhase - 1) / 8));
+	for (let i = 0; i < obstacleCount; i++) {
+		for (let attempt = 0; attempt < 30; attempt++) {
+			const obstacle = {
+				x: random(85, width - 85),
+				y: random(arena.top + 44, height - 55),
+				w: random(30, 55),
+				h: random(26, 48),
+				type: random(['rock', 'crate', 'pillar'])
+			};
+			if (Math.hypot(obstacle.x - player.x, obstacle.y - player.y) < 110) continue;
+			if (mapObstacles.some(other => Math.abs(other.x - obstacle.x) < (other.w + obstacle.w) / 2 + 22 &&
+				Math.abs(other.y - obstacle.y) < (other.h + obstacle.h) / 2 + 22)) continue;
+			mapObstacles.push(obstacle);
+			break;
+		}
+	}
+
+	const dummyCount = Math.min(3, 1 + Math.floor((campaignPhase - 1) / 12));
+	for (let i = 0; i < dummyCount; i++) {
+		const spot = findOpenMapSpot(105);
+		dummies.push({ x: spot.x, y: spot.y, hp: 3, maxHp: 3, hitUntil: 0, respawnAt: 0, rewardClaimed: false });
+	}
+
+	const pickupCount = campaignPhase % 3 === 0 ? 2 : 1;
+	for (let i = 0; i < pickupCount; i++) addPickup(Math.random() < 0.58 ? 'potion' : 'coin');
+	if (campaignPhase % 3 === 0 || campaignPhase % 10 === 0 || Math.random() < 0.35) addPickup('chest');
+	if (campaignPhase % 5 === 0) addPickup('scroll', true);
+	if (campaignPhase % 7 === 0) addPickup('starRelic', true);
+	if (campaignPhase % 9 === 0) addPickup('cloneScroll', true);
+}
+
+function findOpenMapSpot(minPlayerDistance) {
+	for (let attempt = 0; attempt < 70; attempt++) {
+		const spot = {
+			x: random(arena.left + 35, arena.right - 35),
+			y: random(arena.top + 30, arena.bottom - 30)
+		};
+		if (Math.hypot(spot.x - player.x, spot.y - player.y) < minPlayerDistance) continue;
+		if (isMapBlocked(spot.x, spot.y, 20)) continue;
+		if (dummies.some(dummy => Math.hypot(dummy.x - spot.x, dummy.y - spot.y) < 55)) continue;
+		if (pickups.some(pickup => Math.hypot(pickup.x - spot.x, pickup.y - spot.y) < 35)) continue;
+		return spot;
+	}
+	return { x: width / 2, y: Math.max(arena.top + 30, height / 2) };
+}
+
+function addPickup(type, hidden) {
+	const spot = findOpenMapSpot(65);
+	pickups.push({ type, x: spot.x, y: spot.y, hidden: Boolean(hidden), phase: random(TWO_PI) });
+}
+
+function isMapBlocked(x, y, radius) {
+	return mapObstacles.some(obstacle =>
+		Math.abs(x - obstacle.x) < obstacle.w / 2 + radius &&
+		Math.abs(y - obstacle.y) < obstacle.h / 2 + radius
+	);
+}
+
+function moveOnMap(entity, dx, dy, radius) {
+	const nextX = constrain(entity.x + dx, arena.left + radius, arena.right - radius);
+	const nextY = constrain(entity.y + dy, arena.top + radius, arena.bottom - radius);
+	if (!isMapBlocked(nextX, entity.y, radius)) entity.x = nextX;
+	if (!isMapBlocked(entity.x, nextY, radius)) entity.y = nextY;
+}
+
+function hasClearPath(x1, y1, x2, y2) {
+	const distance = Math.hypot(x2 - x1, y2 - y1);
+	const steps = Math.ceil(distance / 8);
+	for (let step = 1; step < steps; step++) {
+		const progress = step / steps;
+		if (isMapBlocked(x1 + (x2 - x1) * progress, y1 + (y2 - y1) * progress, 2)) return false;
+	}
+	return true;
+}
+
 function updatePlayer(now) {
-	if (shopOpen) return;
+	if (shopOpen || rankingOpen) return;
 
 	let moveX = 0;
 	let moveY = 0;
@@ -133,21 +320,21 @@ function updatePlayer(now) {
 		moveY *= Math.SQRT1_2;
 	}
 
-	if (moveX < 0) player.direction = 'left';
-	if (moveX > 0) player.direction = 'right';
-	if (moveY < 0) player.direction = 'up';
-	if (moveY > 0) player.direction = 'down';
-
-	if (moveX !== 0 || moveY !== 0) {
-		player.x = constrain(player.x + moveX * player.speed, arena.left + 15, arena.right - 15);
-		player.y = constrain(player.y + moveY * player.speed, arena.top + 15, arena.bottom - 15);
+	if (teleportAiming && (moveX !== 0 || moveY !== 0)) {
+		const target = { x: teleportTarget.x, y: teleportTarget.y };
+		moveOnMap(target, moveX * 4, moveY * 4, 18);
+		teleportTarget = target;
+	} else if (moveX !== 0 || moveY !== 0) {
+		const targetAngle = Math.atan2(moveY, moveX);
+		const angleDelta = Math.atan2(Math.sin(targetAngle - player.facingAngle), Math.cos(targetAngle - player.facingAngle));
+		player.facingAngle += angleDelta * 0.24;
+		player.direction = directionFromVector(moveX, moveY);
+		moveOnMap(player, moveX * player.speed, moveY * player.speed, 15);
 		player.lastMove = now;
 	}
 }
 
 function drawPlayer(now) {
-	const facing = directionVectors[player.direction];
-	const angle = Math.atan2(facing.y, facing.x) + HALF_PI;
 	const moving = now - player.lastMove < 140;
 	const bob = moving ? Math.sin(now / 55) * 1.5 : 0;
 	const blinking = now < player.invulnerableUntil && Math.floor(now / 65) % 2 === 0;
@@ -156,7 +343,7 @@ function drawPlayer(now) {
 
 	push();
 	translate(player.x, player.y + bob);
-	rotate(angle);
+	if (compactHud) scale(1.12);
 	noStroke();
 
 	// Armadura ninja de ficção científica, vista de cima.
@@ -174,12 +361,11 @@ function drawPlayer(now) {
 	rect(-9, -10, 18, 6, 3);
 	fill('#d4fff2');
 	rect(-5, -9, 6, 2, 1);
-	fill('#f0a85e');
-	triangle(0, -22, -4, -16, 4, -16);
 	fill('#546b7d');
 	ellipse(-12, 3, 6, 11);
 	ellipse(12, 3, 6, 11);
 	pop();
+	drawFacingMarker(player.x, player.y + bob, player.facingAngle, '#f0a85e', compactHud ? 1.12 : 1);
 }
 
 
@@ -232,15 +418,153 @@ function drawDummies(now) {
 	}
 }
 
-function damageDummy(dummy, now) {
-	dummy.hp -= player.damage;
+function damageDummy(dummy, now, amount = player.damage) {
+	dummy.hp -= amount;
 	dummy.hitUntil = now + 180;
 	effects.push({ type: 'spark', x: dummy.x, y: dummy.y, starts: now, duration: 260 });
 
 	if (dummy.hp <= 0) {
 		dummy.respawnAt = now + 2200;
-		gainXp(5);
-		showMessage('Alvo destruído! +5 XP');
+		if (!dummy.rewardClaimed) {
+			dummy.rewardClaimed = true;
+			player.score += 5;
+			player.coins += player.passives.scavenger;
+			gainXp(5);
+			showMessage('Alvo destruído! +5 XP');
+		} else {
+			showMessage('Alvo de treino: recompensa já coletada nesta fase.');
+		}
+	}
+}
+
+function updatePickups(now) {
+	for (let i = pickups.length - 1; i >= 0; i--) {
+		const pickup = pickups[i];
+		if (Math.hypot(pickup.x - player.x, pickup.y - player.y) > player.pickupRadius) continue;
+		pickups.splice(i, 1);
+		collectPickup(pickup, now);
+	}
+}
+
+function collectPickup(pickup, now) {
+	if (pickup.type === 'potion') {
+		const restored = Math.min(45 + player.passives.scavenger * 3, player.maxHp - player.hp);
+		player.hp += restored;
+		player.score += 25;
+		showMessage(restored > 0 ? `Poção: +${restored} de vida.` : 'Poção coletada; vida já está cheia.');
+	} else if (pickup.type === 'coin') {
+		const coins = 8 + Math.floor(Math.random() * 8) + player.passives.scavenger * 2;
+		player.coins += coins;
+		player.score += 15;
+		showMessage(`Fragmentos coletados: +${coins} moedas.`);
+	} else if (pickup.type === 'chest') {
+		openTreasureChest(now);
+	} else if (pickup.type === 'scroll') {
+		player.unlocked.secretPulse = true;
+		player.score += 100;
+		showMessage('Habilidade secreta: Pulso das Sombras (G) desbloqueada!');
+	} else if (pickup.type === 'starRelic') {
+		if (player.passives.orbitingStars < 3) {
+			player.passives.orbitingStars += 1;
+			player.score += 120;
+			showMessage(`Relíquia do firmamento! ${player.passives.orbitingStars} estrela(s) ninja orbitando.`);
+		} else {
+			player.coins += 20;
+			showMessage('Relíquia repetida: +20 moedas.');
+		}
+	} else if (pickup.type === 'cloneScroll') {
+		if (player.passives.shadowClone < 3) {
+			player.passives.shadowClone += 1;
+			shadowCompanions.push({ phase: random(TWO_PI), attackAt: 0 });
+			player.score += 120;
+			showMessage(`Pergaminho da sombra! ${player.passives.shadowClone} clone(s) lutam ao seu lado.`);
+		} else {
+			player.coins += 20;
+			showMessage('Pergaminho repetido: +20 moedas.');
+		}
+	}
+}
+
+function openTreasureChest(now) {
+	const coins = 18 + Math.floor(Math.random() * 18) + player.passives.scavenger * 2;
+	player.coins += coins;
+	player.score += 100;
+	const relics = [
+		{ id: 'phantomEdge', name: 'Lâmina Fantasma', effect: () => { player.damage += 1; } },
+		{ id: 'heartSigil', name: 'Selo do Guardião', effect: () => { player.maxHp += 50; player.hp += 50; } },
+		{ id: 'magnet', name: 'Ímã de Ki', effect: () => { player.pickupRadius += 36; } }
+	].filter(relic => !player.relics[relic.id]);
+
+	if (relics.length && Math.random() < 0.7) {
+		const relic = random(relics);
+		player.relics[relic.id] = true;
+		relic.effect();
+		showMessage(`Baú: ${relic.name} exclusivo + ${coins} moedas!`);
+	} else {
+		const restored = Math.min(35, player.maxHp - player.hp);
+		player.hp += restored;
+		player.coins += 12;
+		showMessage(`Baú aberto: +${coins + 12} moedas e +${restored} vida.`);
+	}
+	effects.push({ type: 'spark', x: player.x, y: player.y, starts: now, duration: 420 });
+}
+
+function drawPickups(now) {
+	for (const pickup of pickups) {
+		const distance = Math.hypot(pickup.x - player.x, pickup.y - player.y);
+		if (pickup.hidden && distance > 105) continue;
+
+		const bob = Math.sin(now / 170 + pickup.phase) * 3;
+		push();
+		translate(pickup.x, pickup.y + bob);
+		noStroke();
+		fill(currentTheme.accent + '44');
+		circle(0, 0, 34 + Math.sin(now / 210 + pickup.phase) * 3);
+
+		if (pickup.type === 'potion') {
+			fill('#dcebe5');
+			rectMode(CENTER);
+			rect(0, 1, 13, 19, 4);
+			fill('#f27779');
+			rect(0, 5, 9, 9, 3);
+			fill('#e4c78c');
+			rect(0, -11, 8, 5, 2);
+		} else if (pickup.type === 'chest') {
+			fill('#8d5739');
+			rectMode(CENTER);
+			rect(0, 3, 23, 16, 3);
+			fill('#dba45e');
+			rect(0, -5, 23, 7, 3);
+			fill('#ffe39a');
+			rect(0, 3, 4, 7, 2);
+		} else if (pickup.type === 'scroll') {
+			fill('#b9a2ff');
+			quad(0, -12, 9, -3, 0, 12, -9, 3);
+			fill('#f4edff');
+			circle(0, 0, 5);
+		} else if (pickup.type === 'starRelic') {
+			fill('#f4d477');
+			beginShape();
+			for (let point = 0; point < 8; point++) {
+				const angle = point * TWO_PI / 8;
+				const radius = point % 2 === 0 ? 13 : 5;
+				vertex(Math.cos(angle) * radius, Math.sin(angle) * radius);
+			}
+			endShape(CLOSE);
+			fill('#fff5c3');
+			circle(0, 0, 4);
+		} else if (pickup.type === 'cloneScroll') {
+			fill('#d4c3ff');
+			ellipse(-4, 0, 12, 17);
+			ellipse(5, 0, 12, 17);
+		} else {
+			fill('#f0c77c');
+			circle(0, 0, 17);
+			fill('#fff1b7');
+			circle(0, 0, 9);
+		}
+		rectMode(CORNER);
+		pop();
 	}
 }
 
@@ -262,22 +586,35 @@ function spawnEnemies(now) {
 
 	let x;
 	let y;
-	for (let attempt = 0; attempt < 8; attempt++) {
+	for (let attempt = 0; attempt < 16; attempt++) {
 		const edge = Math.floor(Math.random() * 4);
 		x = edge < 2 ? random(arena.left + 25, arena.right - 25) :
 			(edge === 2 ? arena.left + 20 : arena.right - 20);
 		y = edge >= 2 ? random(arena.top + 25, arena.bottom - 25) :
 			(edge === 0 ? arena.top + 20 : arena.bottom - 20);
-		if (Math.hypot(x - player.x, y - player.y) > 125) break;
+		if (Math.hypot(x - player.x, y - player.y) > 125 && !isMapBlocked(x, y, 20)) break;
 	}
 
 	const isBoss = campaignPhase % 10 === 0 && phaseKills === 0 && enemies.length === 0;
 	const baseHp = 3 + Math.floor((campaignPhase - 1) / 12);
-	const hp = baseHp + (isBoss ? 5 + Math.floor(campaignPhase / 10) : 0);
+	const isFinalBoss = isBoss && campaignPhase === campaignLength;
+	const type = isBoss ? 'guardian' : ['stalker', 'skirmisher', 'brute'][
+		Math.floor(Math.random() * Math.min(3, 1 + Math.floor(campaignPhase / 4)))
+	];
+	const hp = baseHp + (type === 'brute' ? 3 : 0) +
+		(isBoss ? 5 + Math.floor(campaignPhase / 10) + (isFinalBoss ? 8 : 0) : 0);
 	enemies.push({
-		x, y, hp, maxHp: hp, isBoss,
-		speed: Math.min(1.4, 0.65 + campaignPhase * 0.012 + Math.random() * 0.2),
+		x, y, hp, maxHp: hp, isBoss, isFinalBoss, type,
+		speed: isBoss
+			? Math.min(isFinalBoss ? 1.05 : 0.92, 0.65 + campaignPhase * 0.008)
+			: Math.min(type === 'stalker' ? 1.65 : 1.25, 0.65 + campaignPhase * 0.012 + Math.random() * 0.2),
+		aggro: false,
+		aggroRange: isBoss ? 470 : type === 'stalker' ? 365 : type === 'skirmisher' ? 310 : 275,
 		attackAt: 0,
+		chargeAt: isBoss ? now + 2600 : 0,
+		chargeUntil: 0,
+		chargeVector: null,
+		stunnedUntil: 0,
 		hitUntil: 0,
 		phase: Math.random() * TWO_PI
 	});
@@ -290,23 +627,131 @@ function updateEnemies(now) {
 		const dy = player.y - enemy.y;
 		const distance = Math.hypot(dx, dy) || 1;
 
-		if (distance > 28) {
-			enemy.x += dx / distance * enemy.speed;
-			enemy.y += dy / distance * enemy.speed;
-		} else if (now >= enemy.attackAt && now >= player.invulnerableUntil) {
-			player.hp -= 12;
+		if (now < enemy.stunnedUntil) continue;
+		if (!enemy.aggro && distance <= enemy.aggroRange) enemy.aggro = true;
+		else if (enemy.aggro && !enemy.isBoss && distance > enemy.aggroRange + 120) enemy.aggro = false;
+		if (!enemy.aggro) {
+			moveOnMap(enemy,
+				Math.cos(now / 900 + enemy.phase) * 0.25,
+				Math.sin(now / 900 + enemy.phase) * 0.25,
+				18);
+			continue;
+		}
+
+		if (enemy.isBoss && !enemy.chargeUntil && now >= enemy.chargeAt) {
+			enemy.chargeVector = { x: dx / distance, y: dy / distance };
+			enemy.chargeUntil = now + 550;
+			enemy.chargeAt = now + 4100;
+			effects.push({
+				type: 'telegraph',
+				x: enemy.x,
+				y: enemy.y,
+				angle: Math.atan2(dy, dx),
+				starts: now,
+				duration: 550
+			});
+		}
+
+		if (enemy.isBoss && enemy.chargeUntil && now < enemy.chargeUntil) {
+			moveOnMap(enemy, enemy.chargeVector.x * 2.8, enemy.chargeVector.y * 2.8, 18);
+		} else if (distance > 28) {
+			if (enemy.chargeUntil) enemy.chargeUntil = 0;
+			const wobble = enemy.type === 'skirmisher' ? Math.sin(now / 170 + enemy.phase) * 0.75 : 0;
+			moveOnMap(enemy,
+				(dx / distance - dy / distance * wobble) * enemy.speed,
+				(dy / distance + dx / distance * wobble) * enemy.speed,
+				18);
+		} else if (now >= enemy.attackAt && now >= player.invulnerableUntil &&
+			hasClearPath(enemy.x, enemy.y, player.x, player.y)) {
+			if (enemy.chargeUntil) enemy.chargeUntil = 0;
+			if (player.passives.ironSkin > 0 && Math.random() < player.passives.ironSkin * 0.04) {
+				enemy.attackAt = now + 950;
+				showMessage('A Pele de Ferro bloqueou o golpe!');
+				continue;
+			}
+			player.hp -= Math.max(4, 12 * (1 - player.passives.ironSkin * 0.1));
 			player.invulnerableUntil = now + 650;
 			enemy.attackAt = now + 950;
 			effects.push({ type: 'spark', x: player.x, y: player.y, starts: now, duration: 240 });
 
 			if (player.hp <= 0) {
-				player.hp = player.maxHp;
-				player.x = width / 2;
-				player.y = height / 2;
+				recordRunScore();
+				restartCampaign();
 				player.invulnerableUntil = now + 1800;
-				showMessage('Reinicialização! Você voltou com vida cheia.');
+				toggleRanking();
+				showMessage(`Derrotado! Pontuação ${lastRunScore}; campanha e melhorias reiniciadas.`);
+				break;
 			}
 		}
+	}
+}
+
+function updateAutonomousAbilities(now) {
+	if (player.passives.regeneration && now >= nextRegenerationAt) {
+		player.hp = Math.min(player.maxHp, player.hp + player.passives.regeneration);
+		nextRegenerationAt = now + 1200;
+	}
+
+	if (player.passives.orbitingStars) {
+		const count = player.passives.orbitingStars;
+		for (let star = 0; star < count; star++) {
+			const angle = now / 420 + star * TWO_PI / count;
+			const x = player.x + Math.cos(angle) * 38;
+			const y = player.y + Math.sin(angle) * 25;
+			const target = enemies.find(enemy =>
+				Math.hypot(enemy.x - x, enemy.y - y) < 18 && now >= (enemy.nextStarHitAt || 0));
+			if (target) {
+				target.nextStarHitAt = now + 620;
+				damageEnemy(target, now, player.damage * 0.7, target.isBoss ? 100 : 180);
+				effects.push({ type: 'spark', x, y, starts: now, duration: 180 });
+			}
+		}
+	}
+
+	for (let i = shadowCompanions.length - 1; i >= player.passives.shadowClone; i--) {
+		shadowCompanions.splice(i, 1);
+	}
+	for (let i = 0; i < shadowCompanions.length; i++) {
+		const companion = shadowCompanions[i];
+		if (now < companion.attackAt) continue;
+		const target = enemies.reduce((nearest, enemy) =>
+			!nearest || Math.hypot(enemy.x - player.x, enemy.y - player.y) <
+				Math.hypot(nearest.x - player.x, nearest.y - player.y) ? enemy : nearest, null);
+		if (!target || Math.hypot(target.x - player.x, target.y - player.y) > 400) continue;
+		const angle = Math.atan2(target.y - player.y, target.x - player.x);
+		effects.push({ type: 'spark', x: target.x, y: target.y, starts: now, duration: 240 });
+		damageEnemy(target, now, player.damage * 0.8, target.isBoss ? 100 : 260);
+		companion.attackAt = now + Math.max(850, 1500 - shadowCompanions.length * 130);
+		companion.direction = directionFromVector(Math.cos(angle), Math.sin(angle));
+	}
+}
+
+function drawAutonomousAbilities(now) {
+	const starCount = player.passives.orbitingStars;
+	for (let star = 0; star < starCount; star++) {
+		const angle = now / 420 + star * TWO_PI / starCount;
+		const x = player.x + Math.cos(angle) * 38;
+		const y = player.y + Math.sin(angle) * 25;
+		push();
+		translate(x, y);
+		rotate(angle);
+		noStroke();
+		fill('#fff0a8');
+		beginShape();
+		for (let point = 0; point < 8; point++) {
+			const radius = point % 2 === 0 ? 10 : 4;
+			vertex(Math.cos(point * QUARTER_PI) * radius, Math.sin(point * QUARTER_PI) * radius);
+		}
+		endShape(CLOSE);
+		pop();
+	}
+
+	for (let i = 0; i < shadowCompanions.length; i++) {
+		const companion = shadowCompanions[i];
+		const angle = now / 850 + i * TWO_PI / Math.max(1, shadowCompanions.length);
+		const x = player.x + Math.cos(angle) * 34;
+		const y = player.y + Math.sin(angle) * 24;
+		drawNinjaAt(x, y, companion.direction || 'up', true);
 	}
 }
 
@@ -316,14 +761,18 @@ function drawEnemies(now) {
 		const pulse = Math.sin(now / 130 + enemy.phase) * 2;
 		push();
 		translate(enemy.x, enemy.y);
+		if (compactHud) scale(1.12);
 		noStroke();
 		fill(0, 0, 0, 70);
 		ellipse(2, 14, 33, 13);
-		fill(flashing ? '#fff1c1' : enemy.isBoss ? '#56364b' : '#28364b');
-		ellipse(0, 0, enemy.isBoss ? 42 : 30, enemy.isBoss ? 42 : 30);
+		const enemyColor = enemy.isBoss ? '#56364b' : enemy.type === 'brute' ? '#493d32' :
+			enemy.type === 'skirmisher' ? '#284744' : '#28364b';
+		fill(flashing ? '#fff1c1' : enemyColor);
+		ellipse(0, 0, enemy.isBoss ? 46 : enemy.type === 'brute' ? 36 : 30, enemy.isBoss ? 46 : enemy.type === 'brute' ? 36 : 30);
 		fill('#121b29');
 		ellipse(0, 0, enemy.isBoss ? 30 : 21, enemy.isBoss ? 30 : 21);
-		fill(flashing ? '#ffffff' : enemy.isBoss ? '#ff9d67' : '#ff6b73');
+		fill(flashing ? '#ffffff' : enemy.isBoss ? '#ff9d67' : enemy.type === 'brute' ? '#e5a15e' :
+			enemy.type === 'skirmisher' ? '#69dfc2' : '#ff6b73');
 		circle(0, 0, (enemy.isBoss ? 16 : 10) + pulse);
 		fill('#ffc1a8');
 		circle(0, 0, enemy.isBoss ? 6 : 4);
@@ -340,25 +789,33 @@ function drawEnemies(now) {
 			textAlign(CENTER, CENTER);
 			textStyle(BOLD);
 			textSize(8);
-			text('GUARDIÃO', 0, -29);
+			text(enemy.isFinalBoss ? 'GUARDIÃO FINAL' : 'GUARDIÃO', 0, -31);
 		}
 		rectMode(CORNER);
 		pop();
 	}
 }
 
-function damageEnemy(enemy, now) {
-	enemy.hp -= player.damage;
-	enemy.hitUntil = now + 170;
+function damageEnemy(enemy, now, amount = player.damage, stunDuration = 0) {
+	const critical = player.passives.critical > 0 && Math.random() < player.passives.critical * 0.08;
+	if (critical) amount *= 1.8;
+	enemy.hp -= amount;
+	enemy.hitUntil = now + (critical ? 280 : 170);
+	enemy.stunnedUntil = Math.max(enemy.stunnedUntil, now + stunDuration);
 	effects.push({ type: 'spark', x: enemy.x, y: enemy.y, starts: now, duration: 260 });
+	if (critical) effects.push({ type: 'critical', x: enemy.x, y: enemy.y - 20, starts: now, duration: 480 });
 
 	if (enemy.hp <= 0) {
 		enemies.splice(enemies.indexOf(enemy), 1);
-		player.coins += enemy.isBoss ? 18 : 6;
+		player.score += enemy.isBoss ? 250 : 30;
+		player.coins += (enemy.isBoss ? 18 : 6) + player.passives.scavenger * 2;
+		player.hp = Math.min(player.maxHp, player.hp + player.passives.lifeSteal * (enemy.isBoss ? 8 : 3));
 		gainXp(10);
 		phaseKills += 1;
+		if (!enemy.isBoss && Math.random() < 0.13) addPickup(Math.random() < 0.5 ? 'potion' : 'coin');
 		const required = enemiesRequiredForPhase(campaignPhase);
 		if (phaseKills >= required && enemies.length === 0) {
+			player.score += campaignPhase * 25;
 			phaseTransitionAt = now + 1900;
 			showMessage(enemy.isBoss
 				? `Guardião derrotado! +12 moedas bônus · ${campaignPhase === campaignLength ? 'A lenda é sua!' : 'Próxima fase em breve.'}`
@@ -374,11 +831,14 @@ function damageEnemy(enemy, now) {
 }
 
 function updateCampaign(now) {
+	if (shopOpen || rankingOpen) return;
 	if (!phaseTransitionAt || now < phaseTransitionAt) return;
 
 	phaseTransitionAt = 0;
 	if (campaignPhase >= campaignLength) {
 		campaignComplete = true;
+		recordRunScore();
+		leaderboardEntries = readLeaderboard();
 		return;
 	}
 
@@ -386,6 +846,7 @@ function updateCampaign(now) {
 	phaseKills = 0;
 	enemies.length = 0;
 	projectiles.length = 0;
+	generatePhaseContent();
 	lastEnemySpawn = now - Math.max(1050, 4200 - campaignPhase * 55);
 	if (campaignPhase % 10 === 0) {
 		showMessage(`Fase ${campaignPhase}: GUARDIÃO DETECTADO!`);
@@ -439,6 +900,106 @@ function drawCampaignOverlay() {
 	pop();
 }
 
+function readLeaderboard() {
+	try {
+		const stored = localStorage.getItem('ninjaArcadeLeaderboard');
+		if (!stored) return [];
+		const entries = JSON.parse(stored);
+		if (!Array.isArray(entries)) throw new Error('Formato de classificação inválido.');
+		return entries.filter(entry => entry && Number.isFinite(entry.score) && typeof entry.date === 'string')
+			.sort((a, b) => b.score - a.score)
+			.slice(0, 10);
+	} catch (error) {
+		rankingError = 'Não foi possível carregar a classificação local.';
+		console.error(rankingError, error);
+		return [];
+	}
+}
+
+function recordRunScore() {
+	if (runRecorded) return;
+	runRecorded = true;
+	lastRunScore = player.score;
+	const entries = readLeaderboard();
+	entries.push({ score: lastRunScore, date: new Date().toLocaleDateString('pt-BR') });
+	entries.sort((a, b) => b.score - a.score);
+	leaderboardEntries = entries.slice(0, 10);
+	try {
+		localStorage.setItem('ninjaArcadeLeaderboard', JSON.stringify(leaderboardEntries));
+		rankingError = '';
+	} catch (error) {
+		rankingError = 'Não foi possível salvar a classificação neste navegador.';
+		console.error(rankingError, error);
+	}
+}
+
+function toggleRanking() {
+	rankingOpen = !rankingOpen;
+	if (rankingOpen) {
+		shopOpen = false;
+		leaderboardEntries = readLeaderboard();
+	}
+	const button = document.querySelector('[data-ranking]');
+	button.setAttribute('aria-expanded', String(rankingOpen));
+	if (rankingOpen) gameCanvas.focus({ preventScroll: true });
+}
+
+function drawRanking() {
+	const compact = compactHud;
+	push();
+	noStroke();
+	fill(4, 10, 17, 220);
+	rect(0, 0, width, height);
+	fill('#14232e');
+	stroke('#31d6c6');
+	strokeWeight(1);
+	rect(compact ? 24 : 125, compact ? 12 : 45, compact ? 752 : 550, compact ? 426 : 360, 14);
+	noStroke();
+	textAlign(CENTER, CENTER);
+	textStyle(BOLD);
+	fill('#31d6c6');
+	textSize(compact ? 30 : 21);
+	text('MELHORES PONTUAÇÕES', width / 2, compact ? 43 : 78);
+	textStyle(NORMAL);
+	fill('#b6c8c3');
+	textSize(compact ? 18 : 11);
+	text('CLASSIFICAÇÃO LOCAL · MELHOR RUN', width / 2, compact ? 70 : 102);
+	if (lastRunScore > 0) {
+		fill('#f0c77c');
+		textSize(compact ? 18 : 12);
+		text(`ÚLTIMA RUN: ${lastRunScore.toLocaleString('pt-BR')} PTS`, width / 2, compact ? 91 : 122);
+	}
+	if (rankingError) {
+		fill('#ffb36b');
+		text(rankingError, width / 2, compact ? 92 : 133);
+	} else if (!leaderboardEntries.length) {
+		fill('#d3e2dd');
+		text('Ainda sem registros. Sobreviva e acumule pontos!', width / 2, compact ? 130 : 180);
+	}
+	textAlign(LEFT, CENTER);
+	for (let i = 0; i < leaderboardEntries.length; i++) {
+		const entry = leaderboardEntries[i];
+		const y = (compact ? 110 : 137) + i * (compact ? 29 : 22);
+		fill(i === 0 ? '#f0c77c' : '#d3e2dd');
+		textStyle(BOLD);
+		textSize(compact ? 19 : 12);
+		text(`${String(i + 1).padStart(2, '0')}.`, compact ? 72 : 165, y);
+		textStyle(NORMAL);
+		textSize(compact ? 18 : 12);
+		text(`${entry.score.toLocaleString('pt-BR')} PTS`, compact ? 145 : 215, y);
+		textAlign(RIGHT, CENTER);
+		fill('#9eb2ad');
+		textSize(compact ? 16 : 10);
+		text(entry.date, compact ? 725 : 635, y);
+		textAlign(LEFT, CENTER);
+	}
+	textAlign(CENTER, CENTER);
+	fill('#9eb2ad');
+	textSize(compact ? 17 : 11);
+	text('R ou ESC para fechar · Pontuação salva neste navegador', width / 2, compact ? 417 : 380);
+	pop();
+}
+
 function restartCampaign() {
 	campaignPhase = 1;
 	phaseKills = 0;
@@ -447,6 +1008,8 @@ function restartCampaign() {
 	phaseUIState = '';
 	player.x = width / 2;
 	player.y = height / 2 + 20;
+	player.direction = 'up';
+	player.facingAngle = -Math.PI / 2;
 	player.hp = 100;
 	player.maxHp = 100;
 	player.invulnerableUntil = 0;
@@ -454,26 +1017,59 @@ function restartCampaign() {
 	player.xp = 0;
 	player.skillPoints = 0;
 	player.coins = 0;
+	player.score = 0;
 	player.damage = 1;
 	player.speed = 3.2;
-	player.unlocked = { smoke: false, clone: false, flyingKick: false };
-	player.gear = { blade: 0, armor: 0, boots: 0 };
-	cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0 };
+	player.shurikenSpeed = 8;
+	player.shurikenCooldown = 350;
+	player.doubleShuriken = false;
+	player.upgrades = { shurikenSpeed: 0, rapidFire: 0, doubleShuriken: 0 };
+	player.unlocked = { smoke: false, clone: false, flyingKick: false, flameArc: false, secretPulse: false, chakraBurst: false };
+	player.gear = { blade: 0, armor: 0, boots: 0, focus: 0, heart: 0, kunai: 0, gauntlets: 0 };
+	player.relics = { phantomEdge: false, heartSigil: false, magnet: false };
+	player.passives = { ironSkin: 0, lifeSteal: 0, melee: 0, scavenger: 0, regeneration: 0, critical: 0, orbitingStars: 0, shadowClone: 0 };
+	player.shurikenDamage = 1;
+	player.pickupRadius = 28;
+	nextRegenerationAt = 0;
+	shopCategory = 'powers';
+	cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0, flameArc: 0, secretPulse: 0, chakraBurst: 0 };
 	shopOpen = false;
+	rankingOpen = false;
+	document.querySelector('[data-ranking]').setAttribute('aria-expanded', 'false');
 	teleportAiming = false;
+	teleportTarget = { x: width / 2, y: height / 2 };
 	enemies.length = 0;
 	projectiles.length = 0;
 	effects.length = 0;
 	clones.length = 0;
+	shadowCompanions.length = 0;
 	lastEnemySpawn = -4200;
-	for (const dummy of dummies) {
-		dummy.hp = dummy.maxHp;
-		dummy.respawnAt = 0;
-	}
+	runRecorded = false;
+	generatePhaseContent();
 }
 
 function isControlDown(keyCode, letterCode) {
-	return keyIsDown(keyCode) || virtualKeys.has(letterCode);
+	return (isGameActive() && (keyIsDown(keyCode) || keyIsDown(letterCode))) || virtualKeys.has(letterCode);
+}
+
+function directionFromVector(x, y) {
+	if (Math.abs(x) > Math.abs(y)) return x < 0 ? 'left' : 'right';
+	return y < 0 ? 'up' : 'down';
+}
+
+function isGameActive() {
+	return document.activeElement === gameCanvas;
+}
+
+function toggleFullscreen() {
+	const frame = document.querySelector('.game-frame');
+	if (document.fullscreenElement) {
+		document.exitFullscreen().catch(() => showMessage('Não foi possível sair da tela cheia.'));
+	} else if (frame.requestFullscreen) {
+		frame.requestFullscreen().catch(() => showMessage('Tela cheia não disponível neste navegador.'));
+	} else {
+		showMessage('Tela cheia não disponível neste navegador.');
+	}
 }
 
 function xpForNextLevel() {
@@ -487,8 +1083,15 @@ function gainXp(amount) {
 		player.level += 1;
 		player.skillPoints += 1;
 		player.maxHp += 5;
-		player.hp = Math.min(player.maxHp, player.hp + 5);
-		showMessage(`Nível ${player.level}! +1 ponto de habilidade.`);
+		player.hp = Math.min(player.maxHp, player.hp + 10);
+		if (player.level % 5 === 0) {
+			player.maxHp += 10;
+			player.hp = Math.min(player.maxHp, player.hp + 10);
+			player.damage += 1;
+			showMessage(`Nível ${player.level}! +1 dano, vida extra e ponto de habilidade.`);
+		} else {
+			showMessage(`Nível ${player.level}! +1 ponto de habilidade e vida recuperada.`);
+		}
 	}
 }
 
@@ -506,17 +1109,27 @@ function throwShuriken(targetX, targetY) {
 	const distance = Math.hypot(dx, dy);
 	if (distance < 1) return;
 
-	const speed = 8;
-	projectiles.push({
-		x: player.x,
-		y: player.y,
-		vx: dx / distance * speed,
-		vy: dy / distance * speed,
-		angle: 0,
-		expires: now + 1300
-	});
-	cooldowns.shuriken = now + 350;
+	const shotCount = player.doubleShuriken ? 2 : 1;
+	for (let shot = 0; shot < shotCount; shot++) {
+		const spread = shotCount === 1 ? 0 : (shot === 0 ? -0.09 : 0.09);
+		const angle = Math.atan2(dy, dx) + spread;
+		projectiles.push({
+			x: player.x,
+			y: player.y,
+			vx: Math.cos(angle) * player.shurikenSpeed,
+			vy: Math.sin(angle) * player.shurikenSpeed,
+			angle: 0,
+			damage: player.shurikenDamage,
+			expires: now + 1300
+		});
+	}
+	cooldowns.shuriken = now + player.shurikenCooldown;
 	effects.push({ type: 'spark', x: player.x, y: player.y, starts: now, duration: 180 });
+}
+
+function throwShurikenForward() {
+	const facing = { x: Math.cos(player.facingAngle), y: Math.sin(player.facingAngle) };
+	throwShuriken(player.x + facing.x * 100, player.y + facing.y * 100);
 }
 
 function updateProjectiles(now) {
@@ -530,11 +1143,14 @@ function updateProjectiles(now) {
 			Math.hypot(dummy.x - shuriken.x, dummy.y - shuriken.y) < 18);
 		const enemy = enemies.find(mob => Math.hypot(mob.x - shuriken.x, mob.y - shuriken.y) < 19);
 
-		if (target) {
-			damageDummy(target, now);
+		if (isMapBlocked(shuriken.x, shuriken.y, 3)) {
+			effects.push({ type: 'spark', x: shuriken.x, y: shuriken.y, starts: now, duration: 180 });
+			projectiles.splice(i, 1);
+		} else if (target) {
+			damageDummy(target, now, shuriken.damage);
 			projectiles.splice(i, 1);
 		} else if (enemy) {
-			damageEnemy(enemy, now);
+			damageEnemy(enemy, now, shuriken.damage);
 			projectiles.splice(i, 1);
 		} else if (now > shuriken.expires || shuriken.x < 10 || shuriken.x > width - 10 ||
 			shuriken.y < 10 || shuriken.y > height - 10) {
@@ -574,13 +1190,18 @@ function beginTeleport() {
 	if (now < cooldowns.smoke) return showMessage('Bomba de fumaça recarregando!');
 
 	teleportAiming = true;
-	showMessage('Clique no mapa para escolher onde surgir.');
+	const facing = { x: Math.cos(player.facingAngle), y: Math.sin(player.facingAngle) };
+	teleportTarget = {
+		x: constrain(player.x + facing.x * 100, arena.left + 18, arena.right - 18),
+		y: constrain(player.y + facing.y * 100, arena.top + 18, arena.bottom - 18)
+	};
+	showMessage('Mova a mira com WASD/setas e confirme com Enter, ou toque na arena.');
 }
 
 function teleportTo(targetX, targetY) {
 	const now = millis();
 	if (targetX < arena.left + 18 || targetX > arena.right - 18 ||
-		targetY < arena.top + 18 || targetY > arena.bottom - 18) {
+		targetY < arena.top + 18 || targetY > arena.bottom - 18 || isMapBlocked(targetX, targetY, 18)) {
 		return showMessage('Escolha um ponto dentro da arena.');
 	}
 
@@ -589,22 +1210,19 @@ function teleportTo(targetX, targetY) {
 	player.y = targetY;
 	player.invulnerableUntil = now + 450;
 	effects.push({ type: 'smoke', x: player.x, y: player.y, starts: now, duration: 650 });
-	cooldowns.smoke = now + 4500;
+	cooldowns.smoke = now + 4500 * cooldownMultiplier();
 	teleportAiming = false;
 	showMessage('Fuuush! Teletransporte!');
 }
 
 function drawTeleportTarget() {
-	const insideArena = mouseX >= arena.left && mouseX <= arena.right &&
-		mouseY >= arena.top && mouseY <= arena.bottom;
-
 	push();
 	noFill();
-	stroke(insideArena ? '#9af0c1' : '#f08c83');
+	stroke('#9af0c1');
 	strokeWeight(2);
-	circle(mouseX, mouseY, 34 + Math.sin(millis() / 100) * 4);
-	line(mouseX - 23, mouseY, mouseX + 23, mouseY);
-	line(mouseX, mouseY - 23, mouseX, mouseY + 23);
+	circle(teleportTarget.x, teleportTarget.y, 34 + Math.sin(millis() / 100) * 4);
+	line(teleportTarget.x - 23, teleportTarget.y, teleportTarget.x + 23, teleportTarget.y);
+	line(teleportTarget.x, teleportTarget.y - 23, teleportTarget.x, teleportTarget.y + 23);
 	pop();
 }
 
@@ -622,12 +1240,11 @@ function cloneSubstitution() {
 	clones.push({ x: player.x, y: player.y, direction: player.direction, expires: now + 1600 });
 	effects.push({ type: 'smoke', x: player.x, y: player.y, starts: now, duration: 500 });
 
-	player.x = constrain(player.x - facing.x * 72, arena.left + 15, arena.right - 15);
-	player.y = constrain(player.y - facing.y * 72, arena.top + 15, arena.bottom - 15);
+	moveOnMap(player, -facing.x * 72, -facing.y * 72, 15);
 	player.invulnerableUntil = now + 550;
 	effects.push({ type: 'smoke', x: player.x, y: player.y, starts: now, duration: 500 });
 
-	cooldowns.clone = now + 3000;
+	cooldowns.clone = now + 3000 * cooldownMultiplier();
 	showMessage('Kage Bunshin! Substituição!');
 }
 
@@ -651,7 +1268,6 @@ function drawNinjaAt(x, y, direction, isClone) {
 	const facing = directionVectors[direction];
 	push();
 	translate(x, y);
-	rotate(Math.atan2(facing.y, facing.x) + HALF_PI);
 	noStroke();
 	fill(isClone ? '#9bc4bc' : '#111c2c');
 	ellipse(0, 5, 28, 29);
@@ -664,9 +1280,18 @@ function drawNinjaAt(x, y, direction, isClone) {
 	ellipse(0, -8, 28, 25);
 	fill(isClone ? '#f0f7f4' : '#31d6c6');
 	rect(0, -10, 18, 6, 3);
-	fill('#f0a85e');
-	triangle(0, -22, -4, -16, 4, -16);
 	rectMode(CORNER);
+	pop();
+	drawFacingMarker(x, y, Math.atan2(facing.y, facing.x), isClone ? '#eafff7' : '#f0a85e');
+}
+
+function drawFacingMarker(x, y, angle, color, size = 1) {
+	push();
+	translate(x, y);
+	rotate(angle + HALF_PI);
+	noStroke();
+	fill(color);
+	triangle(0, -28 * size, -5 * size, -19 * size, 5 * size, -19 * size);
 	pop();
 }
 
@@ -680,6 +1305,9 @@ function attack(type, cooldown, duration, distance) {
 	if (type === 'flyingKick' && !player.unlocked.flyingKick) {
 		return showMessage('Voadeira bloqueada: abra a loja com B.');
 	}
+	if (type === 'flameArc' && !player.unlocked.flameArc) {
+		return showMessage('Arco de fogo bloqueado: abra a loja com B.');
+	}
 	if (now < cooldowns[type]) return showMessage('Esse golpe ainda está recarregando!');
 
 	const facing = directionVectors[player.direction];
@@ -692,7 +1320,7 @@ function attack(type, cooldown, duration, distance) {
 		duration
 	});
 
-	const ranges = { punch: 55, kick: 72, flyingKick: 105 };
+	const ranges = { punch: 55, kick: 80, flyingKick: 110 };
 	const range = ranges[type];
 	const candidates = [
 		...dummies.filter(dummy => !dummy.respawnAt),
@@ -702,20 +1330,62 @@ function attack(type, cooldown, duration, distance) {
 		const dy = target.y - player.y;
 		const forward = dx * facing.x + dy * facing.y;
 		const side = Math.abs(dx * facing.y - dy * facing.x);
-		return { target, forward, side };
-	}).filter(hit => hit.forward > 0 && hit.forward < range && hit.side < 25)
+		const radialDistance = Math.hypot(dx, dy);
+		const inArc = type === 'flameArc' && forward > 0 && radialDistance < 118 &&
+			Math.atan2(Math.abs(dx * facing.y - dy * facing.x), Math.max(0, forward)) < 0.9;
+		return { target, forward, side, inArc };
+	}).filter(hit => type === 'flameArc'
+		? hit.inArc
+		: hit.forward > 0 && hit.forward < range && hit.side < 25)
 		.sort((a, b) => a.forward - b.forward);
 
-	if (candidates.length) {
-		if (dummies.includes(candidates[0].target)) damageDummy(candidates[0].target, now);
-		else damageEnemy(candidates[0].target, now);
+	const targetsHit = type === 'punch' ? candidates.slice(0, 1) :
+		candidates.slice(0, type === 'kick' ? 3 : type === 'flyingKick' ? 4 : 6);
+	const damageMultiplier = type === 'punch' ? 1 : type === 'kick' ? 1.75 :
+		type === 'flyingKick' ? 2.4 : 1.5;
+	const gauntletMultiplier = 1 + player.gear.gauntlets * 0.18;
+	for (const hit of targetsHit) {
+		const { target } = hit;
+		if (dummies.includes(target)) {
+			damageDummy(target, now, player.damage * damageMultiplier * gauntletMultiplier *
+				(1 + player.passives.melee * 0.25));
+			continue;
+		}
+		const knockback = type === 'punch' ? 13 : type === 'kick' ? 28 : type === 'flameArc' ? 8 : 40;
+		const stun = type === 'punch' ? 300 : type === 'kick' ? 620 : type === 'flameArc' ? 180 : 900;
+		moveOnMap(target, facing.x * knockback, facing.y * knockback, target.isBoss ? 23 : 18);
+		damageEnemy(target, now, player.damage * damageMultiplier * gauntletMultiplier *
+			(1 + player.passives.melee * 0.25), target.isBoss ? 220 : stun);
 	}
 
 	if (type === 'flyingKick') {
-		player.x = constrain(player.x + facing.x * 26, arena.left + 15, arena.right - 15);
-		player.y = constrain(player.y + facing.y * 26, arena.top + 15, arena.bottom - 15);
+		moveOnMap(player, facing.x * 26, facing.y * 26, 15);
 	}
-	cooldowns[type] = now + cooldown;
+	cooldowns[type] = now + cooldown * cooldownMultiplier();
+}
+
+function secretPulse() {
+	const now = millis();
+	if (!player.unlocked.secretPulse) return showMessage('Segredo ainda não descoberto. Explore as fases múltiplas de 5.');
+	if (now < cooldowns.secretPulse) return showMessage('Pulso das Sombras recarregando!');
+	const targets = [...enemies].filter(enemy => Math.hypot(enemy.x - player.x, enemy.y - player.y) < 112);
+	for (const enemy of targets) damageEnemy(enemy, now, player.damage * 1.8, enemy.isBoss ? 220 : 420);
+	effects.push({ type: 'pulse', x: player.x, y: player.y, starts: now, duration: 420 });
+	cooldowns.secretPulse = now + 6500 * cooldownMultiplier();
+	showMessage(`Pulso das Sombras! ${targets.length} alvo(s) atingido(s).`);
+}
+
+function chakraBurst() {
+	const now = millis();
+	if (!player.unlocked.chakraBurst) return showMessage('Explosão de chakra bloqueada: abra a loja com B.');
+	if (now < cooldowns.chakraBurst) return showMessage('Explosão de chakra recarregando!');
+	const targets = enemies.filter(enemy => Math.hypot(enemy.x - player.x, enemy.y - player.y) < 138);
+	for (const enemy of targets) {
+		damageEnemy(enemy, now, player.damage * 1.35, enemy.isBoss ? 260 : 680);
+	}
+	effects.push({ type: 'chakra', x: player.x, y: player.y, starts: now, duration: 480 });
+	cooldowns.chakraBurst = now + 5200 * cooldownMultiplier();
+	showMessage(`Explosão de chakra! ${targets.length} inimigo(s) atingido(s).`);
 }
 
 function drawEffects(now) {
@@ -749,6 +1419,32 @@ function drawEffects(now) {
 				line(Math.cos(angle) * 3, Math.sin(angle) * 3,
 					Math.cos(angle) * 12 * fade, Math.sin(angle) * 12 * fade);
 			}
+		} else if (effect.type === 'telegraph') {
+			noFill();
+			stroke('#ffbd70');
+			strokeWeight(2);
+			circle(0, 0, 44 + progress * 18);
+			rotate(effect.angle);
+			line(18, 0, 112, 0);
+		} else if (effect.type === 'pulse') {
+			noFill();
+			stroke('#c5a5ff');
+			strokeWeight(5 * fade);
+			circle(0, 0, 20 + progress * 220);
+		} else if (effect.type === 'chakra') {
+			stroke('#69e6d3');
+			strokeWeight(7 * fade);
+			circle(0, 0, 24 + progress * 276);
+			stroke('#d0fff2');
+			strokeWeight(2);
+			circle(0, 0, 24 + progress * 220);
+		} else if (effect.type === 'critical') {
+			noStroke();
+			fill('#ffe38c');
+			textAlign(CENTER, CENTER);
+			textStyle(BOLD);
+			textSize(12 + progress * 4);
+			text('CRÍTICO!', 0, -progress * 16);
 		} else {
 			drawAttackEffect(effect, progress);
 		}
@@ -764,6 +1460,15 @@ function drawAttackEffect(effect, progress) {
 
 	push();
 	rotate(angle);
+	if (effect.type === 'flameArc') {
+		noFill();
+		stroke('#ff9d67');
+		strokeWeight(10);
+		strokeCap(ROUND);
+		arc(35, 0, 100, 100, -0.9 + progress * 0.12, 0.9 - progress * 0.12);
+		pop();
+		return;
+	}
 	stroke(effect.type === 'punch' ? '#fff1c1' : '#e67b70');
 	strokeWeight(effect.type === 'flyingKick' ? 8 : 5);
 	strokeCap(ROUND);
@@ -789,7 +1494,39 @@ function drawAttackEffect(effect, progress) {
 function drawHud(now) {
 	noStroke();
 	fill(12, 21, 28, 235);
-	rect(14, 10, width - 28, 76, 10);
+	rect(14, 10, width - 28, compactHud ? 110 : 76, 10);
+
+	if (compactHud) {
+		textAlign(LEFT, CENTER);
+		textStyle(BOLD);
+		textSize(19);
+		fill('#f0a85e');
+		text(`LV ${player.level}`, 25, 32);
+
+		textStyle(NORMAL);
+		textSize(17);
+		fill('#c0d0d2');
+		text('HP', 105, 32);
+		drawHealthMeter(135, 25, 190, 12, player.hp, player.maxHp);
+		text(`${Math.ceil(player.hp)}/${player.maxHp}`, 335, 32);
+		fill('#f0c77c');
+		text(`◉ ${player.coins}`, 470, 32);
+		fill('#c7b1ff');
+		text(`✦ ${player.skillPoints}`, 565, 32);
+		fill('#f0c77c');
+		text(`PTS ${player.score.toLocaleString('pt-BR')}`, 635, 82);
+		fill('#31d6c6');
+		textStyle(BOLD);
+		text('B  LOJA', 690, 32);
+
+		textStyle(NORMAL);
+		textSize(17);
+		fill('#c0d0d2');
+		text('XP', 25, 82);
+		drawMeter(62, 76, 270, 12, player.xp / xpForNextLevel(), '#31d6c6');
+		text(`${player.xp}/${xpForNextLevel()}`, 342, 82);
+		return;
+	}
 
 	textAlign(LEFT, CENTER);
 	textStyle(BOLD);
@@ -801,7 +1538,7 @@ function drawHud(now) {
 	textSize(10);
 	fill('#c0d0d2');
 	text('HP', 76, 27);
-	drawMeter(96, 22, 118, 9, player.hp / player.maxHp, '#f27779');
+	drawHealthMeter(96, 22, 118, 9, player.hp, player.maxHp);
 	text(`${Math.ceil(player.hp)}/${player.maxHp}`, 219, 27);
 
 	fill('#c0d0d2');
@@ -813,6 +1550,8 @@ function drawHud(now) {
 	text(`◉ ${player.coins}`, 457, 27);
 	fill('#c7b1ff');
 	text(`✦ ${player.skillPoints}`, 526, 27);
+	fill('#f0c77c');
+	text(`PTS ${player.score.toLocaleString('pt-BR')}`, 586, 27);
 
 	fill('#31d6c6');
 	textStyle(BOLD);
@@ -825,12 +1564,13 @@ function drawHud(now) {
 		return remaining > 0 ? `${label} ${ (remaining / 1000).toFixed(1) }s` : label;
 	};
 	const controls = [
-		[withCooldown('CLIQUE · SHURIKEN', 'shuriken'), true],
+		[withCooldown('ESPAÇO · SHURIKEN', 'shuriken'), true],
 		[withCooldown('E · FUMAÇA', 'smoke'), player.unlocked.smoke],
 		[withCooldown('Q · CLONE', 'clone'), player.unlocked.clone],
 		['J · SOCO', true],
 		['K · CHUTE', true],
-		[withCooldown('L · VOADEIRA', 'flyingKick'), player.unlocked.flyingKick]
+		[withCooldown('L · VOADEIRA', 'flyingKick'), player.unlocked.flyingKick],
+		[withCooldown('T · CHAKRA', 'chakraBurst'), player.unlocked.chakraBurst]
 	];
 	let x = 25;
 	for (const [label, unlocked] of controls) {
@@ -852,12 +1592,35 @@ const shopItems = [
 	{ id: 'smoke', type: 'skill', name: 'Fumaça tática', description: 'Escolha um ponto e teleporte.', points: 1, level: 2 },
 	{ id: 'clone', type: 'skill', name: 'Clone holográfico', description: 'Crie um clone e faça a substituição.', points: 2, level: 3 },
 	{ id: 'flyingKick', type: 'skill', name: 'Voadeira vetorial', description: 'Avance e atinja inimigos à frente.', points: 2, level: 4 },
+	{ id: 'flameArc', type: 'skill', name: 'Arco de fogo', description: 'Golpe em leque contra vários alvos.', points: 2, level: 5 },
+	{ id: 'chakraBurst', type: 'skill', name: 'Explosão de chakra', description: 'Atordoe inimigos próximos.', points: 2, level: 4 },
+	{ id: 'shurikenSpeed', type: 'upgrade', name: 'Shuriken veloz', description: 'Projéteis mais rápidos por nível.', max: 3 },
+	{ id: 'rapidFire', type: 'upgrade', name: 'Rajada ninja', description: 'Lance shurikens mais depressa.', max: 3 },
+	{ id: 'doubleShuriken', type: 'upgrade', name: 'Shuriken duplo', description: 'Lance dois de uma vez.', max: 1 },
 	{ id: 'blade', type: 'gear', name: 'Lâmina de plasma', description: '+1 de dano por melhoria.', max: 3 },
 	{ id: 'armor', type: 'gear', name: 'Armadura modular', description: '+25 de vida máxima.', max: 3 },
-	{ id: 'boots', type: 'gear', name: 'Botas vetoriais', description: '+velocidade de movimento.', max: 3 }
+	{ id: 'boots', type: 'gear', name: 'Botas vetoriais', description: '+velocidade de movimento.', max: 3 },
+	{ id: 'focus', type: 'gear', name: 'Amuleto de foco', description: 'Reduz recarga das habilidades.', max: 3 },
+	{ id: 'heart', type: 'gear', name: 'Amuleto de vida', description: '+100 de vida máxima (um coração).', max: 1 },
+	{ id: 'kunai', type: 'gear', name: 'Kunai temperada', description: '+1 de dano por shuriken.', max: 3 },
+	{ id: 'gauntlets', type: 'gear', name: 'Manoplas de impacto', description: '+18% de dano nos golpes por nível.', max: 3 },
+	{ id: 'ironSkin', type: 'passive', name: 'Pele de ferro', description: 'Reduz o dano recebido em 10% por nível.', max: 3 },
+	{ id: 'lifeSteal', type: 'passive', name: 'Colheita vital', description: 'Recupere vida ao derrotar inimigos.', max: 3 },
+	{ id: 'melee', type: 'passive', name: 'Punhos de aço', description: '+25% de dano nos golpes físicos por nível.', max: 3 },
+	{ id: 'scavenger', type: 'passive', name: 'Catador', description: 'Mais moedas, cura e alcance de coleta.', max: 3 },
+	{ id: 'regeneration', type: 'passive', name: 'Fluxo vital', description: 'Recupere vida automaticamente.', max: 3 },
+	{ id: 'critical', type: 'passive', name: 'Ponto preciso', description: 'Chance de causar dano crítico.', max: 3 }
 ];
 
 function drawShop() {
+	const compact = compactHud;
+	const columns = compact ? 2 : 4;
+	const cardWidth = compact ? 350 : 160;
+	const cardHeight = compact ? 68 : 78;
+	const cardStepY = compact ? 72 : 88;
+	const cardStartX = compact ? 38 : 52;
+	const cardStartY = compact ? 99 : 105;
+	const cardStepX = compact ? 370 : 174;
 	push();
 	noStroke();
 	fill(4, 10, 17, 205);
@@ -866,91 +1629,145 @@ function drawShop() {
 	fill('#14232e');
 	stroke('#31d6c6');
 	strokeWeight(1);
-	rect(62, 54, 676, 342, 14);
+	rect(compact ? 12 : 40, compact ? 7 : 34, compact ? 776 : 720, compact ? 436 : 382, 14);
 	noStroke();
 
 	fill('#31d6c6');
 	textAlign(LEFT, CENTER);
 	textStyle(BOLD);
-	textSize(18);
-	text('ARMARIA DE NINJUTSU', 82, 82);
+	textSize(compact ? 27 : 18);
+	text('ARMARIA DE NINJUTSU', compact ? 32 : 58, compact ? 31 : 57);
 	textAlign(RIGHT, CENTER);
-	textSize(12);
+	textSize(compact ? 17 : 12);
 	fill('#d3e2dd');
-	text(`${player.skillPoints} PONTOS  ·  ◉ ${player.coins} MOEDAS`, 710, 82);
+	text(`${player.skillPoints} PONTOS  ·  ◉ ${player.coins}`, compact ? 765 : 742, compact ? 31 : 57);
 
-	textAlign(LEFT, CENTER);
-	textStyle(BOLD);
-	textSize(10);
-	fill('#91aaa8');
-	text('HABILIDADES  ·  GASTAM PONTOS DE HABILIDADE', 82, 105);
-	text('EQUIPAMENTOS  ·  GASTAM MOEDAS', 82, 239);
+	const categories = [
+		{ id: 'powers', label: 'PODERES' },
+		{ id: 'equipment', label: 'EQUIPAMENTOS' },
+		{ id: 'passives', label: 'PASSIVAS' }
+	];
+	for (let i = 0; i < categories.length; i++) {
+		const active = shopCategory === categories[i].id;
+		fill(active ? '#31d6c6' : '#253944');
+		const tabX = compact ? 32 + i * 248 : 58 + i * 150;
+		const tabWidth = compact ? 230 : 138;
+		rect(tabX, compact ? 49 : 73, tabWidth, compact ? 36 : 23, 6);
+		fill(active ? '#0d1b20' : '#d3e2dd');
+		textAlign(CENTER, CENTER);
+		textStyle(BOLD);
+		textSize(compact ? 22 : 10);
+		text(categories[i].label, tabX + tabWidth / 2, compact ? 67 : 84);
+	}
 
-	for (let i = 0; i < shopItems.length; i++) {
-		const item = shopItems[i];
-		const x = 78 + (i % 3) * 216;
-		const y = i < 3 ? 117 : 250;
-		drawShopCard(item, x, y);
+	const visibleItems = shopItems.filter(item =>
+		shopCategory === 'powers' ? item.type === 'skill' || item.type === 'upgrade' :
+			shopCategory === 'equipment' ? item.type === 'gear' : item.type === 'passive');
+	for (let i = 0; i < visibleItems.length; i++) {
+		const item = visibleItems[i];
+		const x = cardStartX + (i % columns) * cardStepX;
+		const y = cardStartY + Math.floor(i / columns) * cardStepY;
+		drawShopCard(item, x, y, cardWidth, cardHeight, compact);
 	}
 
 	textAlign(CENTER, CENTER);
 	textStyle(NORMAL);
-	textSize(11);
+	textSize(compact ? 16 : 11);
 	fill('#a8bfba');
-	text(message && millis() < messageUntil ? message : 'B ou ESC para voltar ao jogo', width / 2, 382);
+	text(message && millis() < messageUntil ? message : 'B ou ESC para voltar ao jogo', width / 2, compact ? 422 : 386);
 	pop();
 }
 
-function drawShopCard(item, x, y) {
+function drawShopCard(item, x, y, cardWidth, cardHeight, compact) {
 	const gearLevel = item.type === 'gear' ? player.gear[item.id] : 0;
 	const unlocked = item.type === 'skill' && player.unlocked[item.id];
-	const maxed = item.type === 'gear' && gearLevel >= item.max;
+	const upgradeLevel = item.type === 'upgrade' ? player.upgrades[item.id] : 0;
+	const passiveLevel = item.type === 'passive' ? player.passives[item.id] : 0;
+	const maxed = (item.type === 'gear' && gearLevel >= item.max) ||
+		(item.type === 'upgrade' && upgradeLevel >= item.max) ||
+		(item.type === 'passive' && passiveLevel >= item.max);
 	const affordable = item.type === 'skill'
 		? player.skillPoints >= item.points && player.level >= item.level
-		: player.coins >= gearCost(item.id) && !maxed;
+		: item.type === 'upgrade'
+			? player.skillPoints >= upgradeCost(item.id) && !maxed
+			: item.type === 'gear'
+				? player.coins >= gearCost(item.id) && !maxed
+				: player.skillPoints >= passiveCost(item.id) && player.level >= 3 && !maxed;
 
 	fill('#1e303a');
 	stroke(affordable ? '#48646a' : '#30444a');
 	strokeWeight(1);
-	rect(x, y, 204, 119, 10);
+	rect(x, y, cardWidth, cardHeight, 8);
 	noStroke();
 
 	fill('#eff6f0');
 	textAlign(LEFT, CENTER);
 	textStyle(BOLD);
-	textSize(13);
-	text(item.name, x + 12, y + 20);
+	textSize(compact ? 25 : 11);
+	if (compact) text(item.name, x + 14, y + 14);
+	else text(item.name, x + 8, y + 14, cardWidth - 16, 22);
 	textStyle(NORMAL);
-	textSize(10);
+	textSize(compact ? 17 : 9);
 	fill('#b6c8c3');
-	text(item.description, x + 12, y + 42, 180, 25);
+	let description = item.description;
+	if (compact) {
+		while (textWidth(description) > cardWidth - 28) description = `${description.slice(0, -2)}…`;
+		text(description, x + 14, y + 37);
+	} else {
+		text(description, x + 8, y + 33, cardWidth - 16, 22);
+	}
 
 	let status;
 	if (item.type === 'skill') {
 		status = unlocked ? 'DESBLOQUEADA' :
 			player.level < item.level ? `REQUER NÍVEL ${item.level}` : `${item.points} PONTO(S)`;
-	} else {
+	} else if (item.type === 'upgrade') {
+		status = maxed ? 'NÍVEL MÁXIMO' : `NV ${upgradeLevel}/${item.max}  ·  ${upgradeCost(item.id)} PONTO(S)`;
+	} else if (item.type === 'gear') {
 		status = maxed ? 'NÍVEL MÁXIMO' :
 			`NV ${gearLevel}/${item.max}  ·  ${gearCost(item.id)} MOEDAS`;
+	} else {
+		status = maxed ? 'NÍVEL MÁXIMO' : `NV ${passiveLevel}/${item.max}  ·  ${passiveCost(item.id)} PONTO(S)`;
 	}
 
 	fill(unlocked || maxed ? '#31d6c6' : affordable ? '#f0a85e' : '#71827f');
 	textStyle(BOLD);
-	textSize(10);
-	text(status, x + 12, y + 86);
-	fill('#8fa6a1');
-	textAlign(RIGHT, CENTER);
-	textSize(9);
-	text('CLIQUE PARA COMPRAR', x + 192, y + 105);
+	textSize(compact ? 16 : 9);
+	text(status, x + 14, y + cardHeight - (compact ? 7 : 9));
 }
 
 function gearCost(id) {
 	const level = player.gear[id];
-	const base = { blade: 18, armor: 16, boots: 16 }[id];
+	const base = { blade: 18, armor: 16, boots: 16, focus: 20, heart: 55, kunai: 22, gauntlets: 24 }[id];
 	return base + level * 14;
 }
 
+function upgradeCost(id) {
+	const level = player.upgrades[id];
+	return id === 'doubleShuriken' ? 2 : level + 1;
+}
+
+function passiveCost(id) {
+	return player.passives[id] + 1;
+}
+
+function cooldownMultiplier() {
+	return 1 - player.gear.focus * 0.08;
+}
+
 function purchaseShopItem(item) {
+	if (item.type === 'passive') {
+		const level = player.passives[item.id];
+		if (level >= item.max) return showMessage('Habilidade passiva no nível máximo.');
+		if (player.level < 3) return showMessage('Alcance o nível 3 para desbloquear passivas.');
+		const cost = passiveCost(item.id);
+		if (player.skillPoints < cost) return showMessage(`Ganhe ${cost} ponto(s) de habilidade.`);
+		player.skillPoints -= cost;
+		player.passives[item.id] += 1;
+		if (item.id === 'scavenger') player.pickupRadius += 18;
+		return showMessage(`${item.name} aprimorada!`);
+	}
+
 	if (item.type === 'skill') {
 		if (player.unlocked[item.id]) return showMessage('Essa habilidade já foi desbloqueada.');
 		if (player.level < item.level) return showMessage(`Alcance o nível ${item.level} para desbloquear.`);
@@ -959,6 +1776,19 @@ function purchaseShopItem(item) {
 		player.skillPoints -= item.points;
 		player.unlocked[item.id] = true;
 		return showMessage(`${item.name} desbloqueada!`);
+	}
+
+	if (item.type === 'upgrade') {
+		const level = player.upgrades[item.id];
+		if (level >= item.max) return showMessage('Melhoria no nível máximo.');
+		const cost = upgradeCost(item.id);
+		if (player.skillPoints < cost) return showMessage(`Ganhe ${cost} ponto(s) de habilidade.`);
+		player.skillPoints -= cost;
+		player.upgrades[item.id] += 1;
+		if (item.id === 'shurikenSpeed') player.shurikenSpeed += 1.5;
+		if (item.id === 'rapidFire') player.shurikenCooldown = Math.max(170, player.shurikenCooldown - 55);
+		if (item.id === 'doubleShuriken') player.doubleShuriken = true;
+		return showMessage(`${item.name} aprimorado!`);
 	}
 
 	const level = player.gear[item.id];
@@ -974,15 +1804,41 @@ function purchaseShopItem(item) {
 		player.hp += 25;
 	}
 	if (item.id === 'boots') player.speed += 0.35;
+	if (item.id === 'focus') {
+		cooldowns.smoke = Math.min(cooldowns.smoke, millis());
+		cooldowns.clone = Math.min(cooldowns.clone, millis());
+	}
+	if (item.id === 'kunai') player.shurikenDamage += 1;
+	if (item.id === 'heart') {
+		player.maxHp += 100;
+		player.hp += 100;
+	}
 	showMessage(`${item.name} aprimorada!`);
 }
 
 function handleShopClick(x, y) {
-	for (let i = 0; i < shopItems.length; i++) {
-		const cardX = 78 + (i % 3) * 216;
-		const cardY = i < 3 ? 117 : 250;
-		if (x >= cardX && x <= cardX + 204 && y >= cardY && y <= cardY + 119) {
-			purchaseShopItem(shopItems[i]);
+	const compact = compactHud;
+	const columns = compact ? 2 : 4;
+	const cardWidth = compact ? 350 : 160;
+	const cardHeight = compact ? 68 : 78;
+	const cardStepY = compact ? 72 : 88;
+	const cardStartX = compact ? 38 : 52;
+	const cardStartY = compact ? 99 : 105;
+	const cardStepX = compact ? 370 : 174;
+	if (y >= (compact ? 49 : 73) && y <= (compact ? 85 : 96)) {
+		if (x >= (compact ? 32 : 58) && x <= (compact ? 262 : 196)) shopCategory = 'powers';
+		else if (x >= (compact ? 280 : 208) && x <= (compact ? 510 : 346)) shopCategory = 'equipment';
+		else if (x >= (compact ? 528 : 358) && x <= (compact ? 758 : 496)) shopCategory = 'passives';
+		return;
+	}
+	const visibleItems = shopItems.filter(item =>
+		shopCategory === 'powers' ? item.type === 'skill' || item.type === 'upgrade' :
+			shopCategory === 'equipment' ? item.type === 'gear' : item.type === 'passive');
+	for (let i = 0; i < visibleItems.length; i++) {
+		const cardX = cardStartX + (i % columns) * cardStepX;
+		const cardY = cardStartY + Math.floor(i / columns) * cardStepY;
+		if (x >= cardX && x <= cardX + cardWidth && y >= cardY && y <= cardY + cardHeight) {
+			purchaseShopItem(visibleItems[i]);
 			return;
 		}
 	}
@@ -1007,13 +1863,22 @@ function drawMessage() {
 }
 
 function keyPressed() {
+	if (!isGameActive()) return;
 	const pressed = key.toLowerCase();
+	if (rankingOpen) {
+		if (keyCode === 27 || pressed === 'r') toggleRanking();
+		return false;
+	}
 	if (campaignComplete) {
 		if (pressed === 'r') restartCampaign();
 		return false;
 	}
 	if (phaseTransitionAt) return false;
 
+	if (pressed === 'r') {
+		toggleRanking();
+		return false;
+	}
 	if (pressed === 'b') {
 		shopOpen = !shopOpen;
 		teleportAiming = false;
@@ -1023,17 +1888,33 @@ function keyPressed() {
 		shopOpen = false;
 		return false;
 	}
+	if (shopOpen && ['1', '2', '3'].includes(pressed)) {
+		shopCategory = { '1': 'powers', '2': 'equipment', '3': 'passives' }[pressed];
+		return false;
+	}
 	if (shopOpen) return false;
 
+	if (teleportAiming && (keyCode === ENTER || keyCode === RETURN)) {
+		teleportTo(teleportTarget.x, teleportTarget.y);
+		return false;
+	}
+	if (pressed === ' ' || keyCode === 32) {
+		throwShurikenForward();
+		return false;
+	}
 	if (pressed === 'e') beginTeleport();
 	if (pressed === 'q') cloneSubstitution();
 	if (pressed === 'j') attack('punch', 350, 240, 26);
 	if (pressed === 'k') attack('kick', 550, 320, 32);
 	if (pressed === 'l') attack('flyingKick', 900, 420, 42);
+	if (pressed === 'f') attack('flameArc', 2200, 500, 60);
+	if (pressed === 'g') secretPulse();
+	if (pressed === 't') chakraBurst();
 }
 
 function mousePressed() {
 	if (mouseButton !== LEFT) return false;
+	if (rankingOpen) return false;
 	if (campaignComplete || phaseTransitionAt) return false;
 
 	if (shopOpen) {
@@ -1051,12 +1932,17 @@ function mousePressed() {
 }
 
 window.ninjaArcadeHold = (direction, isDown) => {
-	const keyCode = direction.toLowerCase().charCodeAt(0);
+	const keyCode = direction.toUpperCase().charCodeAt(0);
 	if (isDown) virtualKeys.add(keyCode);
 	else virtualKeys.delete(keyCode);
 };
 
 window.ninjaArcadeTap = (action) => {
+	if (action === 'ranking') {
+		toggleRanking();
+		return;
+	}
+	if (rankingOpen) return;
 	if (campaignComplete) {
 		if (action === 'r') restartCampaign();
 		return;
@@ -1067,9 +1953,20 @@ window.ninjaArcadeTap = (action) => {
 		teleportAiming = false;
 	} else if (shopOpen) {
 		return;
-	} else if (action === 'e') beginTeleport();
-	else if (action === 'q') cloneSubstitution();
+	} else if (action === 'shuriken') {
+		throwShurikenForward();
+	} else if (action === 'teleport-confirm' && teleportAiming) {
+		teleportTo(teleportTarget.x, teleportTarget.y);
+	} else if (action === 'teleport-confirm') {
+		beginTeleport();
+	} else if (action === 'e') {
+		if (teleportAiming) teleportTo(teleportTarget.x, teleportTarget.y);
+		else beginTeleport();
+	} else if (action === 'q') cloneSubstitution();
 	else if (action === 'j') attack('punch', 350, 240, 26);
 	else if (action === 'k') attack('kick', 550, 320, 32);
 	else if (action === 'l') attack('flyingKick', 900, 420, 42);
+	else if (action === 'f') attack('flameArc', 2200, 500, 60);
+	else if (action === 'g') secretPulse();
+	else if (action === 't') chakraBurst();
 };

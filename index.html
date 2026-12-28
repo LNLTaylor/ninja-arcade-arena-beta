@@ -36,7 +36,7 @@
             <div class="hero-copy reveal">
                 <p class="eyebrow"><span class="status-dot"></span> BETA ABERTO <span class="eyebrow-divider">/</span> DESAFIO SOLO</p>
                 <h1>A arena<br>é <span>sua.</span></h1>
-                <p class="hero-description">Um ninja. Drones infinitos. <strong>50 fases entre você e a lenda.</strong> Aprimore suas habilidades e prove que nasceu para o combate.</p>
+                <p class="hero-description">Um ninja. Uma arena em evolução. <strong>50 fases entre você e a lenda.</strong> Aprimore suas habilidades e prove que nasceu para o combate.</p>
                 <div class="hero-actions">
                     <a class="button button-primary" href="#jogar"><span>ENTRAR NA ARENA</span><span class="button-arrow" aria-hidden="true">↘</span></a>
                     <a class="text-link" href="#jogo">CONHEÇA O JOGO <span aria-hidden="true">↓</span></a>
@@ -72,13 +72,13 @@
                     <p class="eyebrow"><span class="section-number">01</span> SEU CAMPO DE BATALHA</p>
                     <h2>Sem treino.<br><span>Sem glória.</span></h2>
                 </div>
-                <p class="section-aside">A arena está ao vivo. Derrube os drones, ganhe experiência e abra caminho até a fase final.</p>
+                <p class="section-aside">A arena está ao vivo. Aprenda os padrões de cada inimigo, ganhe experiência e abra caminho até o guardião final.</p>
             </div>
 
             <div class="game-frame reveal" id="jogar">
                 <div class="game-topbar">
                     <div class="game-window-title"><span class="window-dots"><i></i><i></i><i></i></span> NINJA_ARCADE.exe</div>
-                    <div class="game-live"><span class="status-dot"></span> ARENA ONLINE</div>
+                    <div class="game-live"><span class="status-dot"></span> ARENA ONLINE <button class="game-fullscreen" type="button" data-ranking aria-expanded="false">RANKING</button><button class="game-fullscreen" type="button" data-fullscreen aria-label="Abrir jogo em tela cheia">TELA CHEIA ↗</button></div>
                 </div>
                 <div class="campaign-status" aria-label="Progresso da campanha">
                     <div class="campaign-label"><span id="phase-label" aria-live="polite">FASE 01 <span>/ 50</span></span><span id="phase-kills">0 / 3 DRONES</span></div>
@@ -96,17 +96,29 @@
                         <button type="button" data-hold="s" aria-label="Mover para baixo">↓</button>
                         <button type="button" data-hold="d" aria-label="Mover para direita">→</button>
                     </div>
-                    <div class="touch-actions" aria-label="Ações">
-                        <button type="button" data-action="j">SOCO <kbd>J</kbd></button>
-                        <button type="button" data-action="k">CHUTE <kbd>K</kbd></button>
-                        <button type="button" data-action="e">FUMAÇA <kbd>E</kbd></button>
-                        <button type="button" data-action="q">CLONE <kbd>Q</kbd></button>
-                        <button type="button" data-action="l">VOADEIRA <kbd>L</kbd></button>
-                        <button type="button" data-action="b">LOJA <kbd>B</kbd></button>
+                    <div class="touch-action-panel">
+                        <div class="touch-tabs" role="group" aria-label="Grupo de ações">
+                            <button type="button" data-touch-tab="combat" aria-pressed="true">COMBATE</button>
+                            <button type="button" data-touch-tab="ninjutsu" aria-pressed="false">NINJUTSU</button>
+                        </div>
+                        <div class="touch-actions" data-touch-group="combat" aria-label="Ações de combate">
+                            <button type="button" data-action="shuriken" aria-label="Lançar shuriken">✳ <span>SHURIKEN</span></button>
+                            <button type="button" data-action="j" aria-label="Dar soco">J <span>SOCO</span></button>
+                            <button type="button" data-action="k" aria-label="Dar chute">K <span>CHUTE</span></button>
+                            <button type="button" data-action="l" aria-label="Usar voadeira">L <span>VOADEIRA</span></button>
+                        </div>
+                        <div class="touch-actions" data-touch-group="ninjutsu" aria-label="Habilidades ninja" hidden>
+                            <button type="button" data-action="e" aria-label="Mirar teletransporte">E <span>FUMAÇA</span></button>
+                            <button type="button" data-action="q" aria-label="Usar substituição por clone">Q <span>CLONE</span></button>
+                            <button type="button" data-action="f" aria-label="Usar arco de fogo">F <span>ARCO</span></button>
+                            <button type="button" data-action="g" aria-label="Usar pulso das sombras">G <span>PULSO</span></button>
+                            <button type="button" data-action="t" aria-label="Usar explosão de chakra">T <span>CHAKRA</span></button>
+                            <button type="button" data-action="b" aria-label="Abrir armaria">＋ <span>ARMARIA</span></button>
+                        </div>
                     </div>
                 </div>
                 <div class="game-bottombar">
-                    <p><span class="key-hint">WASD</span> MOVER <span class="hint-divider">/</span> <span class="key-hint">MOUSE</span> MIRAR E LANÇAR SHURIKEN</p>
+                    <p id="keyboard-hint"><span class="key-hint">CLIQUE NA ARENA</span> PARA ATIVAR TECLADO <span class="hint-divider">/</span> <span class="key-hint">WASD</span> MOVER · <span class="key-hint">ESPAÇO</span> SHURIKEN · <span class="key-hint">R</span> RANKING</p>
                     <a href="#controles">VER CONTROLES <span aria-hidden="true">↗</span></a>
                 </div>
             </div>
@@ -122,13 +134,13 @@
                     <span class="feature-icon">✳</span>
                     <span class="feature-index">02 / EVOLUÇÃO</span>
                     <h3>Seu estilo.<br>Suas regras.</h3>
-                    <p>Ganhe XP, suba de nível e desbloqueie habilidades especiais na armaria.</p>
+                    <p>Ganhe XP, equipe técnicas automáticas e evolua seus equipamentos e passivas na armaria.</p>
                 </article>
                 <article class="feature-card reveal">
                     <span class="feature-icon">▱</span>
                     <span class="feature-index">03 / DESAFIO</span>
                     <h3>Uma fase<br>de cada vez.</h3>
-                    <p>Elimine todos os drones de cada fase. A dificuldade cresce — sua lenda também.</p>
+                    <p>Leia os padrões de cada inimigo. A dificuldade cresce — sua lenda também.</p>
                 </article>
             </div>
         </section>
@@ -150,7 +162,7 @@
                     <article class="phase-stop"><span class="phase-node boss-node">40</span><p>Último guardião</p><small>FASE 40</small></article>
                     <article class="phase-stop final-stop"><span class="phase-node">50</span><p>A lenda</p><small>FASE FINAL</small></article>
                 </div>
-                <div class="journey-note reveal"><span>✦</span> A cada 10 fases, encare um drone guardião com vida extra e receba uma recompensa de moedas.</div>
+                <div class="journey-note reveal"><span>✦</span> A cada 10 fases, desvie das investidas telegrafadas do guardião; na fase 50, o chefe final tem ainda mais vida e recompensa.</div>
             </div>
         </section>
 
@@ -160,15 +172,21 @@
                     <p class="eyebrow"><span class="section-number">03</span> APRENDA O CAMINHO</p>
                     <h2>Controles<br><span>do ninja.</span></h2>
                 </div>
-                <p class="section-aside">Rápidos de aprender. Difíceis de dominar. No celular, use os controles de toque abaixo da arena.</p>
+                <p class="section-aside">No celular, mova-se pelo direcional e alterne entre Combate e Ninjutsu. Toque na arena para mirar shurikens; toque em Fumaça novamente para confirmar o teletransporte.</p>
             </div>
             <div class="controls-grid reveal">
                 <div class="control-item"><span class="control-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Mover pelo mapa</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>ESPAÇO</kbd></span><span>Lançar shuriken na direção do ninja</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>MOUSE</kbd></span><span>Mirar e lançar shuriken</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>J</kbd></span><span>Soco rápido</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>K</kbd></span><span>Chute poderoso</span></div>
-                <div class="control-item"><span class="control-keys"><kbd>E</kbd><kbd>Q</kbd></span><span>Fumaça e substituição</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>F</kbd></span><span>Arco de fogo (desbloqueável)</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>G</kbd></span><span>Pulso secreto (encontre pergaminhos)</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>T</kbd></span><span>Explosão de chakra (desbloqueável)</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>E</kbd> + <kbd>ENTER</kbd></span><span>Mirar e confirmar teletransporte</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>Q</kbd></span><span>Substituição por clone</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>B</kbd></span><span>Abrir a armaria</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>R</kbd></span><span>Ver ranking local</span></div>
             </div>
         </section>
 

@@ -28,6 +28,18 @@ document.querySelectorAll('[data-hold]').forEach((button) => {
     button.addEventListener('lostpointercapture', release);
 });
 
+document.querySelectorAll('[data-touch-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+        const selectedGroup = tab.dataset.touchTab;
+        document.querySelectorAll('[data-touch-tab]').forEach((item) => {
+            item.setAttribute('aria-pressed', String(item === tab));
+        });
+        document.querySelectorAll('[data-touch-group]').forEach((group) => {
+            group.hidden = group.dataset.touchGroup !== selectedGroup;
+        });
+    });
+});
+
 document.querySelectorAll('[data-action]').forEach((button) => {
     button.addEventListener('click', () => window.ninjaArcadeTap(button.dataset.action));
 });
