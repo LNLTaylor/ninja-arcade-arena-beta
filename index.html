@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#090d12">
     <meta name="description" content="Entre na arena, domine suas habilidades ninja e vença 50 fases em Ninja Arcade Arena.">
     <title>Ninja Arcade Arena — A lenda começa aqui</title>
@@ -90,30 +90,34 @@
                     <div id="game"></div>
                 </div>
                 <div class="touch-controls" aria-label="Controles para toque">
-                    <div class="touch-pad" aria-label="Movimento">
-                        <button type="button" data-hold="w" aria-label="Mover para cima">↑</button>
-                        <button type="button" data-hold="a" aria-label="Mover para esquerda">←</button>
-                        <button type="button" data-hold="s" aria-label="Mover para baixo">↓</button>
-                        <button type="button" data-hold="d" aria-label="Mover para direita">→</button>
+                    <div class="touch-joystick" data-joystick role="group" aria-label="Joystick virtual: arraste para mover">
+                        <div class="joystick-base" data-joystick-base aria-hidden="true">
+                            <span class="joystick-thumb" data-joystick-thumb></span>
+                        </div>
                     </div>
                     <div class="touch-action-panel">
+                        <div class="touch-primary-row">
+                            <button class="touch-attack" type="button" data-action="attack" aria-label="Atacar">
+                                <span>ATACAR</span><small>AUTO-COMBO</small>
+                            </button>
+                            <button class="touch-ranking" type="button" data-action="ranking" aria-label="Abrir ou fechar o ranking" aria-expanded="false">
+                                <span aria-hidden="true">↗</span> RANKING
+                            </button>
+                        </div>
                         <div class="touch-tabs" role="group" aria-label="Grupo de ações">
                             <button type="button" data-touch-tab="combat" aria-pressed="true">COMBATE</button>
                             <button type="button" data-touch-tab="ninjutsu" aria-pressed="false">NINJUTSU</button>
                         </div>
                         <div class="touch-actions" data-touch-group="combat" aria-label="Ações de combate">
                             <button type="button" data-action="shuriken" aria-label="Lançar shuriken">✳ <span>SHURIKEN</span></button>
-                            <button type="button" data-action="j" aria-label="Dar soco">J <span>SOCO</span></button>
-                            <button type="button" data-action="k" aria-label="Dar chute">K <span>CHUTE</span></button>
-                            <button type="button" data-action="l" aria-label="Usar voadeira">L <span>VOADEIRA</span></button>
                         </div>
                         <div class="touch-actions" data-touch-group="ninjutsu" aria-label="Habilidades ninja" hidden>
                             <button type="button" data-action="e" aria-label="Mirar teletransporte">E <span>FUMAÇA</span></button>
                             <button type="button" data-action="q" aria-label="Usar substituição por clone">Q <span>CLONE</span></button>
-                            <button type="button" data-action="f" aria-label="Usar arco de fogo">F <span>ARCO</span></button>
+                            <button type="button" data-action="f" aria-label="Usar arco de fogo">F <span>FOGO</span></button>
                             <button type="button" data-action="g" aria-label="Usar pulso das sombras">G <span>PULSO</span></button>
                             <button type="button" data-action="t" aria-label="Usar explosão de chakra">T <span>CHAKRA</span></button>
-                            <button type="button" data-action="b" aria-label="Abrir armaria">＋ <span>ARMARIA</span></button>
+                            <button type="button" data-action="b" aria-label="Abrir armaria">＋ <span>LOJA</span></button>
                         </div>
                     </div>
                 </div>
@@ -172,14 +176,14 @@
                     <p class="eyebrow"><span class="section-number">03</span> APRENDA O CAMINHO</p>
                     <h2>Controles<br><span>do ninja.</span></h2>
                 </div>
-                <p class="section-aside">No celular, mova-se pelo direcional e alterne entre Combate e Ninjutsu. Toque na arena para mirar shurikens; toque em Fumaça novamente para confirmar o teletransporte.</p>
+                <p class="section-aside">No celular, mova-se com o joystick e segure Atacar para combos automáticos de golpes ou shurikens. Alterne entre Combate e Ninjutsu; toque em Fumaça novamente para confirmar o teletransporte.</p>
             </div>
             <div class="controls-grid reveal">
                 <div class="control-item"><span class="control-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Mover pelo mapa</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>ESPAÇO</kbd></span><span>Lançar shuriken na direção do ninja</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>MOUSE</kbd></span><span>Mirar e lançar shuriken</span></div>
-                <div class="control-item"><span class="control-keys"><kbd>J</kbd></span><span>Soco rápido</span></div>
-                <div class="control-item"><span class="control-keys"><kbd>K</kbd></span><span>Chute poderoso</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>J</kbd></span><span>Soco rápido; combo automático no celular</span></div>
+                <div class="control-item"><span class="control-keys"><kbd>K</kbd></span><span>Chute poderoso; combo automático no celular</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>F</kbd></span><span>Arco de fogo (desbloqueável)</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>G</kbd></span><span>Pulso secreto (encontre pergaminhos)</span></div>
                 <div class="control-item"><span class="control-keys"><kbd>T</kbd></span><span>Explosão de chakra (desbloqueável)</span></div>

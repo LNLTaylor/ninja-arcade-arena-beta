@@ -32,14 +32,13 @@ Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também 
 
 | Ação | Teclado / mouse | Celular |
 |:---|:---|:---|
-| Mover | Clique na arena e use `W` `A` `S` `D` ou setas | Direcional na tela |
+| Mover | Clique na arena e use `W` `A` `S` `D` ou setas | Joystick analógico na tela |
 | Mirar e lançar shuriken | Aponte e clique; `Espaço` lança para a frente | Toque na arena para mirar ou use **Shuriken** |
-| Soco | `J` | Botão **Soco** |
-| Chute | `K` | Botão **Chute** |
-| Voadeira | `L` (após desbloquear) | Botão **Voadeira** |
-| Arco de fogo | `F` (após desbloquear) | Botão **Arco** |
-| Pulso das Sombras | `G` (encontre um pergaminho secreto) | Botão **Pulso** |
-| Explosão de Chakra | `T` (desbloqueável na armaria) | Botão **Chakra** |
+| Soco e chute | `J` e `K` | Segure **Atacar** para combos automáticos; o botão mira alvos próximos e lança shurikens à distância |
+| Voadeira | `L` (após desbloquear) | **Atacar** usa a voadeira automaticamente contra alvos no alcance |
+| Arco de fogo | `F` (após desbloquear) | Aba **Ninjutsu** → **Fogo**; **Atacar** também usa o arco contra grupos próximos |
+| Pulso das Sombras | `G` (encontre um pergaminho secreto) | Aba **Ninjutsu** → **Pulso** |
+| Explosão de Chakra | `T` (desbloqueável na armaria) | Aba **Ninjutsu** → **Chakra** |
 | Bomba de fumaça | `E`, mire com movimento e confirme com `Enter` | Toque em **Fumaça** para mirar e novamente para confirmar, ou toque no ponto da arena |
 | Substituição por clone | `Q` (após desbloquear) | Botão **Clone** |
 | Armaria | `B` | Botão **Loja** |
@@ -52,11 +51,11 @@ Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também 
 - **Exploração:** arenas com obstáculos, inimigos que perseguem dentro de um alcance, bonecos de treino e itens coletáveis.
 - **Combate arcade:** shurikens direcionais, socos que interrompem, chutes que acertam grupos e habilidades especiais com efeitos e recargas legíveis.
 - **Progressão:** experiência, pontos de habilidade por nível e bônus de dano a cada cinco níveis.
-- **Armaria ampliada:** poderes, equipamentos aprimoráveis e passivas de defesa, cura, regeneração e acerto crítico.
+- **Armaria ampliada:** poderes, equipamentos aprimoráveis e passivas de defesa, cura, regeneração, velocidade, recarga, dano de emergência e acerto crítico; a lista é paginada no celular.
 - **Aliados automáticos:** estrelas ninja orbitais e clones das sombras atacam inimigos sem comandos; suas melhorias são tesouros encontrados no mapa.
 - **Tesouros e pontuação:** baús com relíquias exclusivas, pergaminhos secretos, bônus por fase e ranking salvo localmente no navegador.
 - **Desafio crescente:** perseguidores, inimigos velozes e brutamontes; guardiões telegrafam investidas a cada dez fases e o chefe final é reforçado.
-- **Jogue no celular:** direcional tátil amplo, botões de ação com alvos grandes e grupos alternáveis de Combate e Ninjutsu.
+- **Jogue no celular:** joystick analógico, ataque automático com repetição segura ao segurar, ranking acessível e grupos alternáveis de Combate e Ninjutsu.
 - **Foco na arena:** controles do teclado só atuam com o jogo ativo e há opção de tela cheia.
 - **Feito para o navegador:** sem instalação, processo de build ou dependências de desenvolvimento.
 - **Movimento com propósito:** animações leves, navegação por âncoras e suporte a preferência por movimento reduzido.
