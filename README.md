@@ -18,36 +18,46 @@ Um jogo arcade ninja gratuito, direto no navegador. Entre na arena, enfrente dro
 
 ## ⚔️ Sua missão
 
-Elimine os drones que surgem na arena para avançar. Cada fase pede que você derrote todos os inimigos antes de liberar o próximo desafio. Sobreviva, ganhe experiência e prepare-se: a cada dez fases, um **guardião reforçado** bloqueia seu caminho.
+Explore arenas que mudam a cada fase, colete poções, moedas e baús, e elimine os inimigos que entram no seu alcance para avançar. Baús podem conceder relíquias exclusivas, e pergaminhos secretos aparecem em algumas fases. Sobreviva, ganhe experiência e prepare-se: a cada dez fases, um **guardião reforçado** bloqueia seu caminho.
 
 | Fases | Desafio |
 |:---:|:---|
 | 01–09 | Entre na arena e aprenda a lutar |
 | 10, 20, 30, 40 e 50 | Enfrente um guardião, aguente mais pressão e receba moedas bônus |
-| 50 | Vença a última horda e conquiste o título de lenda |
+| 50 | Vença o guardião final e conquiste o título de lenda |
 
-Cada drone derrotado rende **XP e moedas**. Bonecos de treino também ajudam a ganhar experiência. Suba de nível para ganhar pontos de habilidade e visite a armaria para desbloquear técnicas e equipamentos.
+Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também ajudam a ganhar experiência. Cada nível concede um ponto de habilidade e recupera vida; a cada cinco níveis, você também ganha dano e vida máxima. Use socos para interromper inimigos, chutes para acertar vários alvos e passivas para fortalecer seu estilo. A armaria tem poderes, equipamentos e passivas, incluindo kunais e manoplas aprimoráveis, regeneração e golpes críticos. Relíquias de estrelas ninja e pergaminhos de clones automáticos aparecem em fases específicas e só podem ser encontrados explorando o mapa. A Explosão de Chakra é uma técnica ativa desbloqueável. Se a vida chegar a zero, a campanha reinicia na fase 1 e as melhorias da partida são perdidas, mas sua pontuação entra no ranking local.
 
 ## 🎮 Controles
 
 | Ação | Teclado / mouse | Celular |
 |:---|:---|:---|
-| Mover | `W` `A` `S` `D` ou setas | Direcional na tela |
-| Mirar e lançar shuriken | Aponte e clique | Toque na arena |
+| Mover | Clique na arena e use `W` `A` `S` `D` ou setas | Direcional na tela |
+| Mirar e lançar shuriken | Aponte e clique; `Espaço` lança para a frente | Toque na arena para mirar ou use **Shuriken** |
 | Soco | `J` | Botão **Soco** |
 | Chute | `K` | Botão **Chute** |
 | Voadeira | `L` (após desbloquear) | Botão **Voadeira** |
-| Bomba de fumaça | `E` (após desbloquear) | Botão **Fumaça** |
+| Arco de fogo | `F` (após desbloquear) | Botão **Arco** |
+| Pulso das Sombras | `G` (encontre um pergaminho secreto) | Botão **Pulso** |
+| Explosão de Chakra | `T` (desbloqueável na armaria) | Botão **Chakra** |
+| Bomba de fumaça | `E`, mire com movimento e confirme com `Enter` | Toque em **Fumaça** para mirar e novamente para confirmar, ou toque no ponto da arena |
 | Substituição por clone | `Q` (após desbloquear) | Botão **Clone** |
 | Armaria | `B` | Botão **Loja** |
+| Ranking local | `R` ou botão **Ranking** | Botão **Ranking** |
 | Recomeçar após vencer | `R` | Recarregue a página |
 
 ## ✨ Destaques
 
 - **Campanha de 50 fases:** objetivos claros, dificuldade crescente, guardiões e tela de vitória.
-- **Combate arcade:** movimento livre, shurikens, golpes corpo a corpo e habilidades especiais.
-- **Progressão:** experiência, níveis, pontos de habilidade, moedas, armaria e melhorias.
-- **Jogue no celular:** layout adaptável, controles de toque e interface preparada para telas pequenas.
+- **Exploração:** arenas com obstáculos, inimigos que perseguem dentro de um alcance, bonecos de treino e itens coletáveis.
+- **Combate arcade:** shurikens direcionais, socos que interrompem, chutes que acertam grupos e habilidades especiais com efeitos e recargas legíveis.
+- **Progressão:** experiência, pontos de habilidade por nível e bônus de dano a cada cinco níveis.
+- **Armaria ampliada:** poderes, equipamentos aprimoráveis e passivas de defesa, cura, regeneração e acerto crítico.
+- **Aliados automáticos:** estrelas ninja orbitais e clones das sombras atacam inimigos sem comandos; suas melhorias são tesouros encontrados no mapa.
+- **Tesouros e pontuação:** baús com relíquias exclusivas, pergaminhos secretos, bônus por fase e ranking salvo localmente no navegador.
+- **Desafio crescente:** perseguidores, inimigos velozes e brutamontes; guardiões telegrafam investidas a cada dez fases e o chefe final é reforçado.
+- **Jogue no celular:** direcional tátil amplo, botões de ação com alvos grandes e grupos alternáveis de Combate e Ninjutsu.
+- **Foco na arena:** controles do teclado só atuam com o jogo ativo e há opção de tela cheia.
 - **Feito para o navegador:** sem instalação, processo de build ou dependências de desenvolvimento.
 - **Movimento com propósito:** animações leves, navegação por âncoras e suporte a preferência por movimento reduzido.
 

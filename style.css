@@ -727,6 +727,10 @@ button {
     display: none;
 }
 
+.touch-actions[hidden] {
+    display: none;
+}
+
 .feature-row {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1643,5 +1647,402 @@ kbd {
     .reveal {
         opacity: 1;
         transform: none;
+    }
+}
+
+.game-fullscreen {
+    margin-left: 10px;
+    padding: 5px 8px;
+    border: 1px solid #40565a;
+    border-radius: 3px;
+    background: #172229;
+    color: var(--mint);
+    font: inherit;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+.game-fullscreen:hover,
+.game-fullscreen:focus-visible {
+    border-color: var(--mint);
+    outline: none;
+}
+
+#game canvas:focus-visible {
+    outline: 2px solid var(--mint);
+    outline-offset: 2px;
+}
+
+.game-frame:fullscreen {
+    display: grid;
+    width: 100vw;
+    height: 100dvh;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    overflow: auto;
+    border: 0;
+    background: #10181d;
+}
+
+.game-frame:fullscreen .game-shell {
+    display: flex;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.game-frame:fullscreen #game canvas {
+    width: auto !important;
+    max-width: 100%;
+    max-height: calc(100dvh - 130px);
+}
+
+@media (max-width: 600px) {
+    .game-fullscreen {
+        margin-left: 4px;
+        padding: 4px 5px;
+        font-size: 8px;
+    }
+
+    .touch-controls {
+        min-height: 136px;
+        padding: 10px 8px;
+    }
+
+    .touch-pad {
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(2, 42px);
+        gap: 4px;
+        flex: 0 0 auto;
+    }
+
+    .touch-actions {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        flex: 1;
+        gap: 5px;
+    }
+
+    .touch-pad button {
+        font-size: 21px;
+    }
+
+    .touch-actions button {
+        min-height: 46px;
+        padding: 0 2px;
+        font-size: 8px;
+        line-height: 1.15;
+    }
+
+    .game-frame:fullscreen {
+        grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    }
+
+    .game-frame:fullscreen #game canvas {
+        max-height: calc(100dvh - 255px);
+    }
+}
+
+@media (max-width: 420px) {
+    .touch-controls {
+        min-height: 220px;
+        align-items: center;
+    }
+
+    .touch-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+    .touch-controls {
+        display: flex;
+        min-height: 136px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 9px;
+        padding: 11px;
+        border-top: 1px solid #ffffff0c;
+        background: #0d151a;
+        touch-action: none;
+    }
+
+    .touch-pad {
+        display: grid;
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(2, 42px);
+        gap: 4px;
+        flex: 0 0 auto;
+    }
+
+    .touch-actions {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        flex: 1;
+        gap: 5px;
+    }
+
+    .touch-pad button,
+    .touch-actions button {
+        min-height: 44px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .game-frame:fullscreen #game canvas {
+        max-height: calc(100dvh - 255px);
+    }
+}
+
+@media (pointer: coarse) and (max-width: 420px) {
+    .touch-controls {
+        min-height: 220px;
+    }
+
+    .touch-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+    .game-frame:fullscreen {
+        position: relative;
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    .game-frame:fullscreen .game-topbar {
+        position: absolute;
+        z-index: 3;
+        top: 0;
+        right: 0;
+        left: 0;
+        min-height: 0;
+        padding: 8px;
+        background: transparent;
+    }
+
+    .game-frame:fullscreen .game-window-title,
+    .game-frame:fullscreen .game-live .status-dot,
+    .game-frame:fullscreen .campaign-status,
+    .game-frame:fullscreen .game-bottombar {
+        display: none;
+    }
+
+    .game-frame:fullscreen .game-live {
+        margin-left: auto;
+        font-size: 0;
+    }
+
+    .game-frame:fullscreen .game-shell {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        padding: 0;
+    }
+
+    .game-frame:fullscreen #game canvas {
+        width: auto !important;
+        max-width: 100vw;
+        max-height: 100dvh;
+    }
+
+    .game-frame:fullscreen .touch-controls {
+        position: absolute;
+        z-index: 4;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        min-height: 58px;
+        padding: 4px 10px;
+        background: #0d151ae8;
+    }
+
+    .game-frame:fullscreen .touch-pad {
+        grid-template-columns: repeat(3, 34px);
+        grid-template-rows: repeat(2, 27px);
+        gap: 2px;
+    }
+
+    .game-frame:fullscreen .touch-pad button,
+    .game-frame:fullscreen .touch-actions button {
+        min-height: 40px;
+        font-size: 8px;
+    }
+
+    .game-frame:fullscreen .touch-actions {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+    .touch-controls {
+        min-height: 194px;
+        align-items: stretch;
+        gap: 10px;
+        padding: 9px;
+    }
+
+    .touch-pad {
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(2, 46px);
+        align-content: center;
+        gap: 4px;
+    }
+
+    .touch-pad button {
+        min-height: 46px;
+        border: 1px solid #536a70;
+        border-radius: 12px;
+        background: linear-gradient(145deg, #20323a, #142128);
+        box-shadow: inset 0 1px #ffffff12, 0 3px 8px #0005;
+        font-size: 21px;
+        touch-action: none;
+    }
+
+    .touch-pad button:active,
+    .touch-pad button:focus-visible {
+        border-color: var(--mint);
+        background: #55e0c344;
+        box-shadow: 0 0 0 2px #55e0c333, 0 0 14px #55e0c344;
+    }
+
+    .touch-action-panel {
+        display: grid;
+        min-width: 0;
+        flex: 1;
+        grid-template-rows: 27px minmax(0, 1fr);
+        gap: 6px;
+    }
+
+    .touch-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .touch-tabs button {
+        min-height: 27px;
+        border: 1px solid #30454b;
+        border-radius: 7px;
+        background: #142128;
+        color: #a7b9b6;
+        font-family: var(--display);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        touch-action: manipulation;
+    }
+
+    .touch-tabs button[aria-pressed="true"] {
+        border-color: #55e0c388;
+        background: #55e0c322;
+        color: #80f3d9;
+    }
+
+    .touch-actions {
+        display: grid;
+        min-height: 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: minmax(42px, 1fr);
+        gap: 5px;
+    }
+
+    .touch-actions[hidden] {
+        display: none;
+    }
+
+    .touch-actions button {
+        display: flex;
+        min-width: 0;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 1px solid #385057;
+        border-radius: 9px;
+        background: linear-gradient(145deg, #1d3038, #142128);
+        box-shadow: inset 0 1px #ffffff0d, 0 3px 8px #0004;
+        color: #8af0dc;
+        font-size: 16px;
+        line-height: 1;
+        touch-action: manipulation;
+    }
+
+    .touch-actions button span {
+        overflow: hidden;
+        color: #dce8e2;
+        font-size: 8px;
+        letter-spacing: 0.04em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .touch-actions button:active,
+    .touch-actions button:focus-visible {
+        transform: translateY(1px);
+        border-color: var(--mint);
+        background: #55e0c333;
+        box-shadow: 0 0 0 2px #55e0c322, 0 0 14px #55e0c333;
+    }
+
+    .game-frame:fullscreen .touch-action-panel {
+        grid-template-rows: 22px minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .game-frame:fullscreen .touch-tabs button {
+        min-height: 22px;
+        font-size: 8px;
+    }
+
+    .game-frame:fullscreen .touch-actions button {
+        min-height: 34px;
+        font-size: 13px;
+    }
+
+    .game-frame:fullscreen .touch-pad {
+        grid-template-columns: repeat(3, 38px);
+        grid-template-rows: repeat(2, 38px);
+        align-content: center;
+    }
+
+    .game-frame:fullscreen .touch-pad button {
+        min-height: 38px;
+        font-size: 17px;
+    }
+}
+
+@media (pointer: coarse) and (max-width: 380px) {
+    .touch-controls {
+        gap: 7px;
+        padding: 8px 6px;
+    }
+
+    .touch-pad {
+        grid-template-columns: repeat(3, 40px);
+        grid-template-rows: repeat(2, 42px);
+    }
+
+    .touch-actions button {
+        gap: 4px;
+    }
+
+    .touch-actions button span {
+        font-size: 7px;
+    }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+    .game-frame:fullscreen .touch-controls {
+        min-height: 128px;
+        align-items: stretch;
+        padding: 5px 9px;
+    }
+
+    .game-frame:fullscreen .touch-actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
