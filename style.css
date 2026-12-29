@@ -2943,6 +2943,14 @@ kbd {
 }
 
 @media (pointer: coarse) and (orientation: landscape) {
+    html {
+        scroll-padding-top: 0;
+    }
+
+    .game-frame {
+        scroll-margin-top: 0;
+    }
+
     .game-frame:not(:fullscreen) {
         position: relative;
         display: block;

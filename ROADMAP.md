@@ -14,6 +14,12 @@
 - Validar joystick, ataque e comandos simultâneos em celulares; confirmar que nenhum comando fica preso ao trocar de aba ou orientação.
 - Criar uma lista de regressão reproduzível para desktop, mobile retrato e mobile paisagem.
 
+**Regressão manual**
+
+- [x] Mobile retrato: joystick e ataque simultâneos; liberar cada toque separadamente; orientação e perda de foco limpam os comandos.
+- [x] Mobile paisagem: abrir `#jogar` em 844×390 e 568×320; arena e controles permanecem dentro da viewport sem tela cheia.
+- [ ] Desktop e combate: validar WASD/mouse, colisões, dano, projéteis, golpes corpo a corpo e habilidades.
+
 **Concluída quando:** os comandos respondem sem travamentos, dano e colisões são consistentes e os testes de regressão passam.
 
 ### 2. Integrar progressão e economia
