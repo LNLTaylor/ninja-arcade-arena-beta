@@ -4,7 +4,9 @@
 
 const width = 800;
 const height = 450;
-const arena = { left: 18, right: width - 18, top: 96, bottom: height - 18 };
+const world = { width: 1400, height: 800 };
+const arena = { left: 18, right: world.width - 18, top: 96, bottom: world.height - 18 };
+const camera = { x: 0, y: 0 };
 const campaignLength = 50;
 const mapThemes = [
 	{ floor: '#263b3b', grid: '#314b49', border: '#78908a', stone: '#425752', accent: '#55e0c3' },
@@ -14,8 +16,8 @@ const mapThemes = [
 ];
 
 const player = {
-	x: width / 2,
-	y: height / 2 + 20,
+	x: world.width / 2,
+	y: world.height / 2 + 20,
 	speed: 3.2,
 	velocityX: 0,
 	velocityY: 0,
@@ -51,9 +53,10 @@ const enemies = [];
 const dummies = [];
 const pickups = [];
 const mapObstacles = [];
+const mapDecorations = [];
 let currentTheme = mapThemes[0];
 let teleportAiming = false;
-let teleportTarget = { x: width / 2, y: height / 2 };
+let teleportTarget = { x: world.width / 2, y: world.height / 2 };
 let shopOpen = false;
 let lastEnemySpawn = -4200;
 let cooldowns = { shuriken: 0, smoke: 0, clone: 0, punch: 0, kick: 0, flyingKick: 0, flameArc: 0, secretPulse: 0, chakraBurst: 0 };
@@ -77,6 +80,9 @@ let leaderboardEntries = [];
 let rankingError = '';
 let lastRunScore = 0;
 let runRecorded = false;
+const saveKey = 'ninjaArcadeSave';
+const saveVersion = 1;
+let lastAutoSaveAt = 0;
 
 const directionVectors = {
 	up: { x: 0, y: -1 },
@@ -101,8 +107,10 @@ function setup() {
 	leaderboardEntries = readLeaderboard();
 	updateCanvasLayout();
 	generatePhaseContent();
+	loadProgress(false);
 	window.addEventListener('resize', updateCanvasLayout);
 	window.addEventListener('orientationchange', updateCanvasLayout);
+	window.addEventListener('pagehide', () => saveProgress(false));
 	const gameFrame = document.querySelector('.game-frame');
 	gameFrame.addEventListener('pointerdown', event => {
 		if (event.target instanceof Element &&
@@ -127,6 +135,8 @@ function setup() {
 	const fullscreenButton = document.querySelector('[data-fullscreen]');
 	fullscreenButton.addEventListener('click', toggleFullscreen);
 	document.querySelector('[data-ranking]').addEventListener('click', toggleRanking);
+	document.querySelector('[data-save]').addEventListener('click', () => saveProgress(true));
+	document.querySelector('[data-load]').addEventListener('click', () => loadProgress(true));
 	document.addEventListener('fullscreenchange', () => {
 		updateCanvasLayout();
 		const active = document.fullscreenElement === gameFrame;
@@ -173,14 +183,21 @@ function updateCanvasLayout() {
 	arena.top = compactHud ? 126 : 96;
 }
 
+function updateCamera() {
+	camera.x = constrain(player.x - width / 2, 0, world.width - width);
+	camera.y = constrain(player.y - height / 2, 0, world.height - height);
+}
+
 function draw() {
 	const now = millis();
 	frameScale = constrain(deltaTime / (1000 / 60), 0, 2);
+	if (now - lastAutoSaveAt >= 5000) {
+		saveProgress(false);
+		lastAutoSaveAt = now;
+	}
 
 	background(currentTheme.floor);
-	drawArena();
 	updateDummies(now);
-	drawDummies(now);
 	if (!shopOpen && !rankingOpen && !campaignComplete && !phaseTransitionAt) {
 		updatePlayer(now);
 		updateEnemies(now);
@@ -190,6 +207,11 @@ function draw() {
 		spawnEnemies(now);
 	}
 	updateCampaign(now);
+	updateCamera();
+	push();
+	translate(-camera.x, -camera.y);
+	drawArena();
+	drawDummies(now);
 	drawEnemies(now);
 	drawPickups(now);
 	drawClones(now);
@@ -197,9 +219,10 @@ function draw() {
 	drawEffects(now);
 	drawProjectiles();
 	drawPlayer(now);
-	drawHud(now);
-
 	if (teleportAiming) drawTeleportTarget();
+	pop();
+
+	drawHud(now);
 	if (message && now < messageUntil) drawMessage();
 	if (shopOpen) drawShop();
 	if (rankingOpen) drawRanking();
@@ -216,27 +239,72 @@ function drawArena() {
 	noFill();
 	stroke(currentTheme.border);
 	strokeWeight(2);
-	rect(9, 9, width - 18, height - 18, 12);
+	rect(9, 9, world.width - 18, world.height - 18, 12);
 
 	stroke(currentTheme.grid);
 	strokeWeight(1);
-	for (let x = 35; x < width - 20; x += 42) line(x, 12, x, height - 12);
-	for (let y = arena.top; y < height - 15; y += 42) line(12, y, width - 12, y);
+	for (let x = 35; x < world.width - 20; x += 42) line(x, 12, x, world.height - 12);
+	for (let y = arena.top; y < world.height - 15; y += 42) line(12, y, world.width - 12, y);
+
+	drawMapDecorations();
+	drawMapLandmarks();
 
 	for (const obstacle of mapObstacles) {
+		if (obstacle.x + obstacle.w / 2 < camera.x - 60 ||
+			obstacle.x - obstacle.w / 2 > camera.x + width + 60 ||
+			obstacle.y + obstacle.h / 2 < camera.y - 60 ||
+			obstacle.y - obstacle.h / 2 > camera.y + height + 60) continue;
 		push();
 		translate(obstacle.x, obstacle.y);
 		noStroke();
 		fill(0, 0, 0, 50);
 		ellipse(3, obstacle.h / 2, obstacle.w + 8, 12);
-		fill(currentTheme.stone);
+
 		if (obstacle.type === 'pillar') {
+			fill(currentTheme.stone);
 			ellipse(0, 0, obstacle.w, obstacle.h);
 			fill(currentTheme.border);
 			ellipse(-3, -3, obstacle.w * 0.55, obstacle.h * 0.55);
-		} else {
+		} else if (obstacle.type === 'rock') {
+			fill('#263b3b');
+			beginShape();
+			vertex(-obstacle.w * 0.48, obstacle.h * 0.05);
+			vertex(-obstacle.w * 0.32, -obstacle.h * 0.42);
+			vertex(obstacle.w * 0.12, -obstacle.h * 0.5);
+			vertex(obstacle.w * 0.48, -obstacle.h * 0.12);
+			vertex(obstacle.w * 0.35, obstacle.h * 0.4);
+			vertex(-obstacle.w * 0.18, obstacle.h * 0.5);
+			endShape(CLOSE);
+			fill(currentTheme.stone);
+			ellipse(-obstacle.w * 0.08, -obstacle.h * 0.12, obstacle.w * 0.44, obstacle.h * 0.32);
+		} else if (obstacle.type === 'bamboo') {
+			fill('#294d41');
 			rectMode(CENTER);
-			rect(0, 0, obstacle.w, obstacle.h, obstacle.type === 'crate' ? 5 : 12);
+			for (let stalk = -1; stalk <= 1; stalk++) {
+				const stalkX = stalk * obstacle.w * 0.27;
+				rect(stalkX, 0, obstacle.w * 0.2, obstacle.h, 5);
+				stroke('#87a87a');
+				strokeWeight(1);
+				line(stalkX - obstacle.w * 0.08, -obstacle.h * 0.18, stalkX + obstacle.w * 0.08, -obstacle.h * 0.18);
+				line(stalkX - obstacle.w * 0.08, obstacle.h * 0.2, stalkX + obstacle.w * 0.08, obstacle.h * 0.2);
+				noStroke();
+			}
+			fill('#47715a');
+			ellipse(-obstacle.w * 0.22, -obstacle.h * 0.38, obstacle.w * 0.65, obstacle.h * 0.3);
+			ellipse(obstacle.w * 0.2, -obstacle.h * 0.32, obstacle.w * 0.6, obstacle.h * 0.27);
+		} else if (obstacle.type === 'shrine') {
+			fill('#29373b');
+			rectMode(CENTER);
+			rect(0, 5, obstacle.w * 0.7, obstacle.h * 0.58, 4);
+			fill(currentTheme.border);
+			quad(-obstacle.w * 0.58, -obstacle.h * 0.12, -obstacle.w * 0.32, -obstacle.h * 0.48,
+				obstacle.w * 0.32, -obstacle.h * 0.48, obstacle.w * 0.58, -obstacle.h * 0.12);
+			fill(currentTheme.accent);
+			rect(0, 4, 4, obstacle.h * 0.25, 2);
+		} else {
+			fill(currentTheme.stone);
+			rectMode(CENTER);
+			rect(0, 0, obstacle.w, obstacle.h, 5);
 			stroke(currentTheme.border);
 			strokeWeight(2);
 			line(-obstacle.w / 2 + 5, -obstacle.h / 2 + 5, obstacle.w / 2 - 5, obstacle.h / 2 - 5);
@@ -248,37 +316,92 @@ function drawArena() {
 
 	stroke(currentTheme.border);
 	strokeWeight(3);
-	for (const x of [25, width - 25]) {
-		for (const y of [25, height - 25]) {
+	for (const x of [25, world.width - 25]) {
+		for (const y of [25, world.height - 25]) {
 			line(x - 7, y, x + 7, y);
 			line(x, y - 7, x, y + 7);
 		}
 	}
 }
 
+function drawMapDecorations() {
+	for (const detail of mapDecorations) {
+		if (detail.x < camera.x - 35 || detail.x > camera.x + width + 35 ||
+			detail.y < camera.y - 35 || detail.y > camera.y + height + 35) continue;
+		push();
+		translate(detail.x, detail.y);
+		rotate(detail.rotation);
+		noStroke();
+
+		if (detail.type === 'moss') {
+			fill('#142823');
+			ellipse(0, 0, 46 * detail.scale, 26 * detail.scale);
+			fill('#315245');
+			ellipse(-9 * detail.scale, -3 * detail.scale, 23 * detail.scale, 15 * detail.scale);
+			ellipse(10 * detail.scale, 4 * detail.scale, 24 * detail.scale, 14 * detail.scale);
+			fill(currentTheme.accent + '55');
+			circle(-10 * detail.scale, -4 * detail.scale, 4 * detail.scale);
+			circle(9 * detail.scale, 4 * detail.scale, 4 * detail.scale);
+		} else if (detail.type === 'rubble') {
+			fill('#17282c');
+			ellipse(-10 * detail.scale, 2 * detail.scale, 20 * detail.scale, 13 * detail.scale);
+			ellipse(6 * detail.scale, -4 * detail.scale, 16 * detail.scale, 12 * detail.scale);
+			ellipse(16 * detail.scale, 5 * detail.scale, 11 * detail.scale, 8 * detail.scale);
+			fill(currentTheme.stone);
+			ellipse(-11 * detail.scale, -1, 8 * detail.scale, 5 * detail.scale);
+			ellipse(5 * detail.scale, -7 * detail.scale, 7 * detail.scale, 4 * detail.scale);
+		} else {
+			noFill();
+			stroke(currentTheme.border + '77');
+			strokeWeight(2);
+			line(-18 * detail.scale, -6 * detail.scale, -6 * detail.scale, 3 * detail.scale);
+			line(-6 * detail.scale, 3 * detail.scale, 4 * detail.scale, -9 * detail.scale);
+			line(4 * detail.scale, -9 * detail.scale, 19 * detail.scale, 3 * detail.scale);
+		}
+		pop();
+	}
+}
+
+function drawMapLandmarks() {
+	const landmarks = [
+		{ x: 350, y: 250 },
+		{ x: 1050, y: 270 },
+		{ x: 350, y: 620 },
+		{ x: 1050, y: 610 },
+		{ x: 700, y: 410 }
+	];
+	for (const landmark of landmarks) {
+		push();
+		translate(landmark.x, landmark.y);
+		noFill();
+		stroke(currentTheme.accent + '66');
+		strokeWeight(3);
+		circle(0, 0, 112);
+		circle(0, 0, 74);
+		circle(0, 0, 36);
+		line(-60, 0, 60, 0);
+		line(0, -60, 0, 60);
+		noStroke();
+		fill(currentTheme.accent + '44');
+		beginShape();
+		vertex(0, -21);
+		vertex(21, 0);
+		vertex(0, 21);
+		vertex(-21, 0);
+		endShape(CLOSE);
+		pop();
+	}
+}
+
 function generatePhaseContent() {
 	currentTheme = mapThemes[(campaignPhase - 1) % mapThemes.length];
 	mapObstacles.length = 0;
+	mapDecorations.length = 0;
 	dummies.length = 0;
 	pickups.length = 0;
 
-	const obstacleCount = Math.min(7, 3 + Math.floor((campaignPhase - 1) / 8));
-	for (let i = 0; i < obstacleCount; i++) {
-		for (let attempt = 0; attempt < 30; attempt++) {
-			const obstacle = {
-				x: random(85, width - 85),
-				y: random(arena.top + 44, height - 55),
-				w: random(30, 55),
-				h: random(26, 48),
-				type: random(['rock', 'crate', 'pillar'])
-			};
-			if (Math.hypot(obstacle.x - player.x, obstacle.y - player.y) < 110) continue;
-			if (mapObstacles.some(other => Math.abs(other.x - obstacle.x) < (other.w + obstacle.w) / 2 + 22 &&
-				Math.abs(other.y - obstacle.y) < (other.h + obstacle.h) / 2 + 22)) continue;
-			mapObstacles.push(obstacle);
-			break;
-		}
-	}
+	generateMapObstacles();
+	generateMapDecorations();
 
 	const dummyCount = Math.min(3, 1 + Math.floor((campaignPhase - 1) / 12));
 	for (let i = 0; i < dummyCount; i++) {
@@ -294,6 +417,52 @@ function generatePhaseContent() {
 	if (campaignPhase % 9 === 0) addPickup('cloneScroll', true);
 }
 
+function mapObstacleTargetCount(phase = campaignPhase) {
+	return Math.min(42, 34 + Math.floor((phase - 1) / 5));
+}
+
+function generateMapObstacles(targetCount = mapObstacleTargetCount()) {
+	let attempts = 0;
+	while (mapObstacles.length < targetCount && attempts < targetCount * 35) {
+		attempts += 1;
+		const obstacle = {
+			x: random(85, world.width - 85),
+			y: random(arena.top + 44, world.height - 55),
+			w: random(30, 62),
+			h: random(26, 56),
+			type: random(['rock', 'crate', 'pillar', 'bamboo', 'shrine'])
+		};
+		if (Math.hypot(obstacle.x - player.x, obstacle.y - player.y) < 110) continue;
+		if (mapObstacles.some(other => Math.abs(other.x - obstacle.x) < (other.w + obstacle.w) / 2 + 22 &&
+			Math.abs(other.y - obstacle.y) < (other.h + obstacle.h) / 2 + 22)) continue;
+		if (dummies.some(dummy => Math.abs(dummy.x - obstacle.x) < obstacle.w / 2 + 28 &&
+			Math.abs(dummy.y - obstacle.y) < obstacle.h / 2 + 28)) continue;
+		if (pickups.some(pickup => Math.abs(pickup.x - obstacle.x) < obstacle.w / 2 + 22 &&
+			Math.abs(pickup.y - obstacle.y) < obstacle.h / 2 + 22)) continue;
+		mapObstacles.push(obstacle);
+	}
+}
+
+function generateMapDecorations() {
+	const detailCount = 112;
+	let attempts = 0;
+	while (mapDecorations.length < detailCount && attempts < detailCount * 20) {
+		attempts += 1;
+		const detail = {
+			x: random(arena.left + 24, arena.right - 24),
+			y: random(arena.top + 24, arena.bottom - 24),
+			type: random(['moss', 'rubble', 'crack']),
+			scale: random(0.9, 1.5),
+			rotation: random(TWO_PI)
+		};
+		if (Math.hypot(detail.x - player.x, detail.y - player.y) < 70) continue;
+		if (mapObstacles.some(obstacle =>
+			Math.abs(obstacle.x - detail.x) < obstacle.w / 2 + 25 &&
+			Math.abs(obstacle.y - detail.y) < obstacle.h / 2 + 25)) continue;
+		mapDecorations.push(detail);
+	}
+}
+
 function findOpenMapSpot(minPlayerDistance) {
 	for (let attempt = 0; attempt < 70; attempt++) {
 		const spot = {
@@ -306,7 +475,7 @@ function findOpenMapSpot(minPlayerDistance) {
 		if (pickups.some(pickup => Math.hypot(pickup.x - spot.x, pickup.y - spot.y) < 35)) continue;
 		return spot;
 	}
-	return { x: width / 2, y: Math.max(arena.top + 30, height / 2) };
+	return { x: world.width / 2, y: Math.max(arena.top + 30, world.height / 2) };
 }
 
 function addPickup(type, hidden) {
@@ -632,11 +801,10 @@ function spawnEnemies(now) {
 	let x;
 	let y;
 	for (let attempt = 0; attempt < 16; attempt++) {
-		const edge = Math.floor(Math.random() * 4);
-		x = edge < 2 ? random(arena.left + 25, arena.right - 25) :
-			(edge === 2 ? arena.left + 20 : arena.right - 20);
-		y = edge >= 2 ? random(arena.top + 25, arena.bottom - 25) :
-			(edge === 0 ? arena.top + 20 : arena.bottom - 20);
+		const angle = random(TWO_PI);
+		const distance = random(220, 320);
+		x = constrain(player.x + Math.cos(angle) * distance, arena.left + 20, arena.right - 20);
+		y = constrain(player.y + Math.sin(angle) * distance, arena.top + 20, arena.bottom - 20);
 		if (Math.hypot(x - player.x, y - player.y) > 125 && !isMapBlocked(x, y, 20)) break;
 	}
 
@@ -964,6 +1132,182 @@ function readLeaderboard() {
 	}
 }
 
+function saveProgress(showFeedback) {
+	const saveStatus = document.getElementById('save-status');
+	try {
+		const snapshot = {
+			version: saveVersion,
+			savedAt: Date.now(),
+			player: JSON.parse(JSON.stringify(player)),
+			campaignPhase,
+			phaseKills,
+			campaignComplete,
+			mapObstacles: JSON.parse(JSON.stringify(mapObstacles)),
+			mapDecorations: JSON.parse(JSON.stringify(mapDecorations)),
+			dummies: JSON.parse(JSON.stringify(dummies)),
+			pickups: JSON.parse(JSON.stringify(pickups)),
+			runRecorded,
+			lastRunScore
+		};
+		localStorage.setItem(saveKey, JSON.stringify(snapshot));
+		if (saveStatus) saveStatus.textContent = `SALVO ${new Date(snapshot.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+		if (showFeedback) showMessage('Progresso salvo neste navegador.');
+		return true;
+	} catch (error) {
+		if (saveStatus) saveStatus.textContent = 'FALHA AO SALVAR';
+		console.error('Não foi possível salvar o progresso local.', error);
+		if (showFeedback) showMessage('Não foi possível salvar. Verifique o armazenamento do navegador.');
+		return false;
+	}
+}
+
+function mergeSavedObject(defaults, saved) {
+	if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return null;
+	const merged = {};
+	for (const key of Object.keys(defaults)) {
+		const defaultValue = defaults[key];
+		const value = saved[key];
+		if (defaultValue && typeof defaultValue === 'object') {
+			merged[key] = mergeSavedObject(defaultValue, value);
+			if (!merged[key]) return null;
+		} else if (typeof defaultValue === 'number') {
+			if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 1000000) return null;
+			merged[key] = value;
+		} else if (typeof value === typeof defaultValue) {
+			merged[key] = value;
+		} else {
+			return null;
+		}
+	}
+	return merged;
+}
+
+function isValidSavedEntities(snapshot) {
+	return Array.isArray(snapshot.mapObstacles) &&
+		snapshot.mapObstacles.every(obstacle => obstacle &&
+			['rock', 'crate', 'pillar', 'bamboo', 'shrine'].includes(obstacle.type) &&
+			[obstacle.x, obstacle.y, obstacle.w, obstacle.h].every(Number.isFinite)) &&
+		(snapshot.mapDecorations === undefined ||
+			(Array.isArray(snapshot.mapDecorations) && snapshot.mapDecorations.every(detail => detail &&
+				['moss', 'rubble', 'crack'].includes(detail.type) &&
+				[detail.x, detail.y, detail.scale, detail.rotation].every(Number.isFinite)))) &&
+		Array.isArray(snapshot.dummies) &&
+		snapshot.dummies.every(dummy => dummy &&
+			[dummy.x, dummy.y, dummy.hp, dummy.maxHp, dummy.hitUntil, dummy.respawnAt].every(Number.isFinite) &&
+			typeof dummy.rewardClaimed === 'boolean') &&
+		Array.isArray(snapshot.pickups) &&
+		snapshot.pickups.every(pickup => pickup &&
+			['potion', 'coin', 'chest', 'scroll', 'starRelic', 'cloneScroll'].includes(pickup.type) &&
+			[pickup.x, pickup.y, pickup.phase].every(Number.isFinite) &&
+			typeof pickup.hidden === 'boolean');
+}
+
+function loadProgress(showFeedback) {
+	const saveStatus = document.getElementById('save-status');
+	let snapshot;
+	try {
+		const stored = localStorage.getItem(saveKey);
+		if (!stored) {
+			if (saveStatus) saveStatus.textContent = 'SEM SAVE';
+			if (showFeedback) showMessage('Ainda não há progresso salvo neste navegador.');
+			return false;
+		}
+		snapshot = JSON.parse(stored);
+	} catch (error) {
+		if (saveStatus) saveStatus.textContent = 'SAVE INVÁLIDO';
+		console.error('Não foi possível ler o progresso local.', error);
+		if (showFeedback) showMessage('O save não pôde ser lido. Ele foi mantido sem alterações.');
+		return false;
+	}
+
+	const savedPlayer = snapshot && snapshot.version === saveVersion
+		? mergeSavedObject(player, snapshot.player)
+		: null;
+	if (!savedPlayer || !isValidSavedEntities(snapshot) ||
+		!Number.isInteger(snapshot.campaignPhase) || snapshot.campaignPhase < 1 ||
+		snapshot.campaignPhase > campaignLength || !Number.isInteger(snapshot.phaseKills) ||
+		snapshot.phaseKills < 0 || snapshot.phaseKills > enemiesRequiredForPhase(snapshot.campaignPhase) ||
+		typeof snapshot.campaignComplete !== 'boolean' || typeof snapshot.runRecorded !== 'boolean' ||
+		!Number.isFinite(snapshot.lastRunScore)) {
+		if (saveStatus) saveStatus.textContent = 'SAVE INVÁLIDO';
+		if (showFeedback) showMessage('O save é incompatível ou inválido; a partida atual foi mantida.');
+		return false;
+	}
+
+	const numericProgress = [
+		...Object.values(savedPlayer.gear),
+		...Object.values(savedPlayer.upgrades),
+		...Object.values(savedPlayer.passives)
+	];
+	if (!['up', 'down', 'left', 'right'].includes(savedPlayer.direction) ||
+		savedPlayer.maxHp < 1 || savedPlayer.hp < 0 || savedPlayer.hp > savedPlayer.maxHp ||
+		savedPlayer.level < 1 || savedPlayer.coins < 0 || savedPlayer.skillPoints < 0 ||
+		numericProgress.some(value => !Number.isInteger(value) || value < 0)) {
+		if (saveStatus) saveStatus.textContent = 'SAVE INVÁLIDO';
+		if (showFeedback) showMessage('O save contém valores inválidos; a partida atual foi mantida.');
+		return false;
+	}
+
+	Object.assign(player, savedPlayer);
+	player.x = constrain(player.x, arena.left + 18, arena.right - 18);
+	player.y = constrain(player.y, arena.top + 18, arena.bottom - 18);
+	campaignPhase = snapshot.campaignPhase;
+	phaseKills = snapshot.phaseKills;
+	campaignComplete = snapshot.campaignComplete;
+	runRecorded = snapshot.runRecorded;
+	lastRunScore = snapshot.lastRunScore;
+	mapObstacles.splice(0, mapObstacles.length, ...snapshot.mapObstacles);
+	const mapNeedsExpansion = mapObstacles.length < mapObstacleTargetCount();
+	if (mapNeedsExpansion) {
+		generateMapObstacles();
+		mapDecorations.length = 0;
+	}
+	if (!mapNeedsExpansion && snapshot.mapDecorations) {
+		mapDecorations.splice(0, mapDecorations.length, ...snapshot.mapDecorations);
+	} else {
+		mapDecorations.length = 0;
+		generateMapDecorations();
+	}
+	dummies.splice(0, dummies.length, ...snapshot.dummies);
+	pickups.splice(0, pickups.length, ...snapshot.pickups);
+	if (isMapBlocked(player.x, player.y, 18)) {
+		const safeSpot = findOpenMapSpot(0);
+		player.x = safeSpot.x;
+		player.y = safeSpot.y;
+	}
+	enemies.length = 0;
+	projectiles.length = 0;
+	effects.length = 0;
+	clones.length = 0;
+	shadowCompanions.length = player.passives.shadowClone;
+	for (let i = 0; i < shadowCompanions.length; i++) {
+		shadowCompanions[i] = { phase: random(TWO_PI), attackAt: 0 };
+	}
+	currentTheme = mapThemes[(campaignPhase - 1) % mapThemes.length];
+	phaseTransitionAt = 0;
+	shopOpen = false;
+	rankingOpen = false;
+	teleportAiming = false;
+	lastEnemySpawn = millis() - Math.max(1050, 4200 - campaignPhase * 55);
+	phaseUIState = '';
+
+	if (phaseKills >= enemiesRequiredForPhase(campaignPhase)) {
+		if (campaignPhase === campaignLength) {
+			campaignComplete = true;
+			recordRunScore();
+		} else {
+			campaignPhase += 1;
+			phaseKills = 0;
+			generatePhaseContent();
+			lastEnemySpawn = millis() - Math.max(1050, 4200 - campaignPhase * 55);
+		}
+	}
+
+	if (saveStatus) saveStatus.textContent = 'SAVE CARREGADO';
+	if (showFeedback) showMessage('Progresso carregado.');
+	return true;
+}
+
 function recordRunScore() {
 	if (runRecorded) return;
 	runRecorded = true;
@@ -1055,8 +1399,8 @@ function restartCampaign() {
 	phaseTransitionAt = 0;
 	campaignComplete = false;
 	phaseUIState = '';
-	player.x = width / 2;
-	player.y = height / 2 + 20;
+	player.x = world.width / 2;
+	player.y = world.height / 2 + 20;
 	player.direction = 'up';
 	player.facingAngle = -Math.PI / 2;
 	player.velocityX = 0;
@@ -1092,7 +1436,7 @@ function restartCampaign() {
 		button.setAttribute('aria-expanded', 'false');
 	});
 	teleportAiming = false;
-	teleportTarget = { x: width / 2, y: height / 2 };
+	teleportTarget = { x: world.width / 2, y: world.height / 2 };
 	enemies.length = 0;
 	projectiles.length = 0;
 	effects.length = 0;
@@ -1101,6 +1445,7 @@ function restartCampaign() {
 	lastEnemySpawn = -4200;
 	runRecorded = false;
 	generatePhaseContent();
+	saveProgress(false);
 }
 
 function isControlDown(keyCode, letterCode) {
@@ -1207,8 +1552,8 @@ function updateProjectiles(now) {
 		} else if (enemy) {
 			damageEnemy(enemy, now, shuriken.damage);
 			projectiles.splice(i, 1);
-		} else if (now > shuriken.expires || shuriken.x < 10 || shuriken.x > width - 10 ||
-			shuriken.y < 10 || shuriken.y > height - 10) {
+		} else if (now > shuriken.expires || shuriken.x < arena.left || shuriken.x > arena.right ||
+			shuriken.y < arena.top || shuriken.y > arena.bottom) {
 			effects.push({ type: 'spark', x: shuriken.x, y: shuriken.y, starts: now, duration: 220 });
 			projectiles.splice(i, 1);
 		}
@@ -2056,10 +2401,12 @@ function mousePressed() {
 		return false;
 	}
 
+	const worldX = mouseX + camera.x;
+	const worldY = mouseY + camera.y;
 	if (teleportAiming) {
-		teleportTo(mouseX, mouseY);
+		teleportTo(worldX, worldY);
 	} else {
-		throwShuriken(mouseX, mouseY);
+		throwShuriken(worldX, worldY);
 	}
 
 	return false;

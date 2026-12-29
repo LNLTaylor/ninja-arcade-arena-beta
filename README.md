@@ -26,7 +26,7 @@ Explore arenas que mudam a cada fase, colete poções, moedas e baús, e elimine
 | 10, 20, 30, 40 e 50 | Enfrente um guardião, aguente mais pressão e receba moedas bônus |
 | 50 | Vença o guardião final e conquiste o título de lenda |
 
-Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também ajudam a ganhar experiência. Cada nível concede um ponto de habilidade e recupera vida; a cada cinco níveis, você também ganha dano e vida máxima. Use socos para interromper inimigos, chutes para acertar vários alvos e passivas para fortalecer seu estilo. A armaria tem poderes, equipamentos e passivas, incluindo kunais e manoplas aprimoráveis, regeneração e golpes críticos. Relíquias de estrelas ninja e pergaminhos de clones automáticos aparecem em fases específicas e só podem ser encontrados explorando o mapa. A Explosão de Chakra é uma técnica ativa desbloqueável. Se a vida chegar a zero, a campanha reinicia na fase 1 e as melhorias da partida são perdidas, mas sua pontuação entra no ranking local.
+Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também ajudam a ganhar experiência. Cada nível concede um ponto de habilidade e recupera vida; a cada cinco níveis, você também ganha dano e vida máxima. Use socos para interromper inimigos, chutes para acertar vários alvos e passivas para fortalecer seu estilo. A armaria tem poderes, equipamentos e passivas, incluindo kunais e manoplas aprimoráveis, regeneração e golpes críticos. Relíquias de estrelas ninja e pergaminhos de clones automáticos aparecem em fases específicas e só podem ser encontrados explorando o mapa. A Explosão de Chakra é uma técnica ativa desbloqueável. O progresso da campanha é salvo automaticamente neste navegador; também é possível usar **salvar** e **carregar** na área do jogo. Se a vida chegar a zero, a campanha reinicia na fase 1 e as melhorias da partida são perdidas, mas sua pontuação entra no ranking local.
 
 ## 🎮 Controles
 
@@ -49,13 +49,16 @@ Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também 
 
 - **Campanha de 50 fases:** objetivos claros, dificuldade crescente, guardiões e tela de vitória.
 - **Exploração:** arenas com obstáculos, inimigos que perseguem dentro de um alcance, bonecos de treino e itens coletáveis.
+- **Mapas maiores e mais vivos:** a câmera acompanha Nininju por arenas amplas, com vegetação, ruínas, marcos de chão, cobertura variada e itens distribuídos pelo espaço explorável.
 - **Combate arcade:** shurikens direcionais, socos que interrompem, chutes que acertam grupos e habilidades especiais com efeitos e recargas legíveis.
 - **Progressão:** experiência, pontos de habilidade por nível e bônus de dano a cada cinco níveis.
 - **Armaria ampliada:** poderes, equipamentos aprimoráveis e passivas de defesa, cura, regeneração, velocidade, recarga, dano de emergência e acerto crítico; a lista é paginada no celular.
 - **Aliados automáticos:** estrelas ninja orbitais e clones das sombras atacam inimigos sem comandos; suas melhorias são tesouros encontrados no mapa.
 - **Tesouros e pontuação:** baús com relíquias exclusivas, pergaminhos secretos, bônus por fase e ranking salvo localmente no navegador.
+- **Progresso persistente:** salvamento automático e controles manuais para retomar a campanha, melhorias, moedas, mapa e itens neste navegador.
 - **Desafio crescente:** perseguidores, inimigos velozes e brutamontes; guardiões telegrafam investidas a cada dez fases e o chefe final é reforçado.
 - **Jogue no celular:** joystick analógico, ataque automático com repetição segura ao segurar, ranking acessível e grupos alternáveis de Combate e Ninjutsu.
+- **Tela em paisagem:** a arena ocupa a altura visível, com joystick e ações sobrepostos nas laterais para manter o combate jogável sem entrar manualmente em tela cheia.
 - **Foco na arena:** controles do teclado só atuam com o jogo ativo e há opção de tela cheia.
 - **Feito para o navegador:** sem instalação, processo de build ou dependências de desenvolvimento.
 - **Movimento com propósito:** animações leves, navegação por âncoras e suporte a preferência por movimento reduzido.
@@ -69,6 +72,8 @@ Cada inimigo derrotado rende **XP, moedas e pontos**. Bonecos de treino também 
 - **GitHub Pages** para hospedar o site e o jogo.
 
 O projeto usa JavaScript nativo e carrega o p5.js e as fontes sob demanda por CDN. Não requer Node.js, instalação de pacotes nem compilação.
+
+O salvamento e o ranking são locais ao navegador e dispositivo. Contas, sincronização entre dispositivos e ranking global ainda precisam de um serviço de backend; não são oferecidos nesta versão.
 
 ## 🚀 Executar localmente
 

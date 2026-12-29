@@ -673,6 +673,35 @@ button {
     transition: width 350ms ease;
 }
 
+.game-save-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.game-save-controls > span {
+    overflow: hidden;
+    color: #829094;
+    font-family: var(--display);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.game-save-controls > div {
+    display: flex;
+    gap: 5px;
+}
+
+.game-save-controls .game-fullscreen {
+    margin-left: 0;
+    padding: 3px 7px;
+}
+
 .game-shell {
     padding: 0 13px;
     background: #10181d;
@@ -1399,6 +1428,10 @@ button {
 
     .campaign-status {
         padding: 11px 11px 12px;
+    }
+
+    .game-save-controls {
+        margin-top: 6px;
     }
 
     .game-bottombar {
@@ -2910,6 +2943,150 @@ kbd {
 }
 
 @media (pointer: coarse) and (orientation: landscape) {
+    .game-frame:not(:fullscreen) {
+        position: relative;
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        margin-left: calc(50% - 50vw);
+        overflow: hidden;
+        border: 0;
+        background: #10181d;
+    }
+
+    .game-frame:not(:fullscreen) .game-topbar {
+        position: absolute;
+        z-index: 3;
+        top: max(4px, env(safe-area-inset-top));
+        right: max(8px, env(safe-area-inset-right));
+        left: max(8px, env(safe-area-inset-left));
+        min-height: 0;
+        padding: 0;
+        background: transparent;
+    }
+
+    .game-frame:not(:fullscreen) .game-window-title,
+    .game-frame:not(:fullscreen) .game-live .status-dot {
+        display: none;
+    }
+
+    .game-frame:not(:fullscreen) .game-live {
+        margin-left: auto;
+        font-size: 0;
+    }
+
+    .game-frame:not(:fullscreen) .campaign-status {
+        position: absolute;
+        z-index: 3;
+        top: max(38px, calc(env(safe-area-inset-top) + 32px));
+        right: max(8px, env(safe-area-inset-right));
+        padding: 0;
+        background: transparent;
+    }
+
+    .game-frame:not(:fullscreen) .campaign-label,
+    .game-frame:not(:fullscreen) .campaign-track {
+        display: none;
+    }
+
+    .game-frame:not(:fullscreen) .game-save-controls {
+        justify-content: flex-end;
+        margin: 0;
+    }
+
+    .game-frame:not(:fullscreen) .game-save-controls > span {
+        display: none;
+    }
+
+    .game-frame:not(:fullscreen) .game-shell {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+    }
+
+    .game-frame:not(:fullscreen) #game canvas {
+        width: auto !important;
+        max-width: 100vw;
+        max-height: 100dvh;
+    }
+
+    .game-frame:not(:fullscreen) .touch-controls {
+        position: absolute;
+        inset: 0;
+        display: block;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        pointer-events: none;
+    }
+
+    .game-frame:not(:fullscreen) .touch-joystick {
+        position: absolute;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: max(12px, env(safe-area-inset-left));
+        width: clamp(96px, 27vh, 126px);
+        pointer-events: auto;
+    }
+
+    .game-frame:not(:fullscreen) .touch-action-panel {
+        position: absolute;
+        right: max(10px, env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: min(310px, 42vw);
+        grid-template-rows: auto auto minmax(76px, 1fr);
+        gap: 5px;
+        padding: 7px;
+        border: 1px solid #ffffff24;
+        border-radius: 12px;
+        background: #091116c9;
+        box-shadow: 0 5px 22px #0007;
+        pointer-events: auto;
+        backdrop-filter: blur(7px);
+    }
+
+    .game-frame:not(:fullscreen) .touch-primary-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .game-frame:not(:fullscreen) .touch-attack,
+    .game-frame:not(:fullscreen) .touch-ranking {
+        min-height: 42px;
+    }
+
+    .game-frame:not(:fullscreen) .touch-attack {
+        font-size: 13px;
+    }
+
+    .game-frame:not(:fullscreen) .touch-tabs button {
+        min-height: 28px;
+        font-size: 9px;
+    }
+
+    .game-frame:not(:fullscreen) .touch-actions {
+        min-height: 76px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-auto-rows: minmax(34px, 1fr);
+    }
+
+    .game-frame:not(:fullscreen) .touch-actions[data-touch-group="combat"] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .game-frame:not(:fullscreen) .touch-actions button {
+        min-height: 34px;
+        padding: 0 3px;
+        gap: 4px;
+        font-size: 13px;
+    }
+
+    .game-frame:not(:fullscreen) .touch-actions button span {
+        font-size: 8px;
+    }
+
     .game-frame:fullscreen {
         display: block;
         width: 100vw;
